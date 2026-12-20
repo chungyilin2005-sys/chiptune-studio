@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8-bit 音樂工作室｜線上做紅白機風電子音樂、遊戲音效產生器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful and hands-on, a toy that is also a real instrument
+   IDEA: a Famicom-style console: cream body, maroon trim, a dark CRT screen
+   PICTURE: the glowing note grid on the screen, four channel colours
+   COLOUR and TYPE: cream + maroon + four channel hues; Press Start 2P for English, system CJK sans for Chinese
+   LAYOUT: transport bar, channel cartridges, tool row, big screen, arrangement strip */
+:root{color-scheme:light dark;
+--bg:light-dark(#ebe5d6,#1c1a1f);--panel:light-dark(#ddd5c2,#2a272e);--panel2:light-dark(#f7f3ea,#36323c);
+--ink:light-dark(#2a2524,#efe8da);--mute:light-dark(#6b625a,#a99f93);--red:light-dark(#a51f2d,#c8394b);
+--line:light-dark(#c2b8a2,#4a4550);--scr:#15131b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.en{font-family:"Press Start 2P",monospace;font-style:normal;font-size:8px;opacity:.72;margin-left:.45em;white-space:nowrap}
+.wrap{max-width:1280px;margin:0 auto;padding:14px max(2vw,10px) 40px;display:grid;gap:12px}
+button{font:inherit;color:inherit;background:var(--panel2);border:2px solid var(--line);border-radius:8px;min-height:40px;padding:5px 12px;cursor:pointer;box-shadow:0 3px 0 var(--line);white-space:nowrap}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 3px 0 #0005}
+:focus-visible{outline:3px solid #ffcf3d;outline-offset:2px}
+select,input[type=number],input[type=text]{font:inherit;font-size:16px;background:var(--panel2);color:var(--ink);border:2px solid var(--line);border-radius:8px;min-height:40px;padding:4px 8px}
+input[type=range]{accent-color:var(--red);width:100%}
+label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;background:var(--red);color:#fff;border-radius:14px;padding:14px 18px;box-shadow:inset 0 -6px 0 #0004}
+.top h1{font:14px/1.4 "Press Start 2P",monospace;margin:0 auto 0 0}
+.top h1 b{display:block;font:700 19px/1.3 "Microsoft JhengHei","PingFang TC",sans-serif;letter-spacing:.05em}
+.top button{background:#ffffff1c;border-color:#fff7;color:#fff;box-shadow:0 3px 0 #0005}
+.top button[aria-pressed=true]{background:#ffcf3d;color:#2a2524;border-color:#ffcf3d}
+.top input{width:84px}.top input[type=range]{width:110px;accent-color:#ffcf3d}
+#play{min-width:132px;font-weight:700}
+#play.on{background:#ffcf3d;color:#2a2524;border-color:#ffcf3d}
+.seg{display:flex;gap:6px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 12px}
+.bar .sep{flex:1}
+#sname{width:180px}
+.tracks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.card{--c:#888;background:var(--panel);border-radius:12px;padding:10px;border:3px solid transparent;display:grid;gap:8px}
+.card.sel{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent)}
+.card .name{display:flex;align-items:center;gap:8px;text-align:left;width:100%;font-weight:700}
+.card .name i{width:16px;height:16px;border-radius:3px;background:var(--c);box-shadow:inset 0 -3px 0 #0004;flex:none}
+.card .row{display:flex;gap:6px;align-items:center}
+.card .row select{flex:1;min-height:36px;font-size:14px}
+.card .ms{min-height:34px;padding:2px 9px;font-family:"Press Start 2P",monospace;font-size:9px}
+.screen{background:var(--scr);border-radius:16px;padding:10px;border:6px solid #2d2a33;box-shadow:inset 0 0 40px #000a,0 4px 0 #0003}
+.screen .hint{color:#bdb5c9;font-size:13px;margin:0 4px 8px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.screen .hint b{color:var(--tc,#fff)}
+#gw{display:flex;max-height:min(68vh,620px);overflow-y:auto;border-radius:8px}
+#labels{flex:none;position:sticky;left:0;z-index:1}
+#hs{overflow-x:auto;flex:1}
+#grid{display:block;cursor:crosshair;touch-action:manipulation}
+.arr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.arr section{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;gap:8px;align-content:start}
+.arr h2{font-size:15px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:"Press Start 2P",monospace;font-size:11px;min-height:40px;min-width:44px}
+.ochip{display:flex;align-items:center;gap:0}
+.ochip .chip{border-radius:8px 0 0 8px}
+.ochip .x{border-radius:0 8px 8px 0;border-left:0;padding:5px 9px;min-width:0}
+.ochip.now .chip{outline:3px solid #ffcf3d}
+.small{color:var(--mute);font-size:13px;margin:0}
+.help{background:var(--panel);border-radius:12px;padding:12px 16px;font-size:14px}
+.help h2{font-size:15px;margin:0 0 6px}
+.help ul{margin:0;padding-left:1.2em;columns:2;column-gap:28px}
+.modal{position:fixed;inset:0;background:#0009;display:none;place-items:center;z-index:20;padding:16px}
+.modal.on{display:grid}
+.box{background:var(--panel2);color:var(--ink);border-radius:14px;padding:18px;width:min(460px,100%);display:grid;gap:12px;border:3px solid var(--line)}
+.box h3{margin:0;font-size:17px}.box p{margin:0}
+.box .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.box textarea{width:100%;height:160px;font:12px/1.4 monospace;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:8px}
+.prog{height:14px;background:var(--bg);border-radius:4px;overflow:hidden;border:2px solid var(--line)}
+.prog i{display:block;height:100%;width:0;background:var(--red)}
+.sfx{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;gap:8px}.sfx h2{font-size:15px;margin:0}
+.sfxc{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.sfxc input[type=range]{width:140px}
+.card .fxb{min-height:36px;padding:2px 10px;font-size:14px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a2524;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+#toast.on{opacity:1}
+@media(max-width:860px){.tracks{grid-template-columns:repeat(2,minmax(0,1fr))}.arr{grid-template-columns:minmax(0,1fr)}.help ul{columns:1}}
+@media(max-width:600px){.top h1{width:100%}.en{display:none}#sname{width:100%}.bar .sep{display:none}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+
+<!-- ===== NoUploadWeb：搜尋、分享與 PWA 設定 ===== -->
+<meta property="og:site_name" content="NoUploadWeb">
+<meta name="description" content="免費的 8-bit 晶片音樂編曲網頁：方波、三角波、雜訊鼓四個聲道，點格子就能寫歌，內建 50 首經典名曲改編與原創遊戲曲，還有遊戲音效產生器，可錄成音檔下載。免註冊，作品只存在你自己的瀏覽器。">
+<link rel="canonical" href="https://nouploadweb.com/chiptune-studio/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="8-bit 音樂工作室｜線上做紅白機風電子音樂、遊戲音效產生器">
+<meta property="og:description" content="點格子就能寫紅白機風 8-bit 音樂，內建 50 首曲庫與遊戲音效產生器，可錄成音檔。">
+<meta property="og:url" content="https://nouploadweb.com/chiptune-studio/">
+<meta property="og:image" content="https://nouploadweb.com/chiptune-studio/icon-512.png">
+<meta property="og:locale" content="zh_TW">
+<meta name="theme-color" content="#a51f2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="8-bit 音樂">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-48.png" sizes="48x48">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebApplication",
+   "name": "8-bit 音樂工作室",
+   "url": "https://nouploadweb.com/chiptune-studio/",
+   "applicationCategory": "MultimediaApplication",
+   "operatingSystem": "Windows, macOS, Android, iOS",
+   "inLanguage": "zh-TW",
+   "description": "點格子就能寫紅白機風 8-bit 音樂，內建 50 首曲庫與遊戲音效產生器，可錄成音檔。",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "TWD"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "我的作品存在哪裡？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "作品只存在你自己這台裝置的瀏覽器裡，不會上傳到任何伺服器。清除瀏覽器資料或換電腦會不見，請用「匯出專案」存成 .json 檔備份，之後用「匯入專案」讀回來。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "錄出來的音檔是什麼格式？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "大多數瀏覽器會存成 .webm 音檔（Safari 可能是 .mp4），可以用瀏覽器、VLC 或影片剪輯軟體開啟。錄製時會照實際長度播放一遍。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "曲庫的曲子可以拿去用嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "「經典名曲」是公有領域樂曲的改編，「原創遊戲風」是本工具自製的曲子。你自己編的曲子和錄出的音檔都屬於你。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "手機可以用嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "可以，手機上點格子就能放音符。格子比較多，用電腦或平板會比較好操作。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "沒有網路可以用嗎？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "可以。打開過一次之後，沒有網路也能開啟和編曲。"
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<style>
+  /* NoUploadWeb 說明區、廣告空位、頁尾（顏色跟著本工具的文字色） */
+  .nuwx { max-width:760px; margin:48px auto 0; padding:0 18px calc(24px + env(safe-area-inset-bottom,0px)); font-size:15px; line-height:1.75; text-align:left;  }
+  .nuwx-info { padding-top:24px; border-top:1px solid rgba(127,127,127,.35); }
+  .nuwx h2 { font-size:19px; margin:0 0 10px; line-height:1.4; }
+  .nuwx h3 { font-size:16px; margin:16px 0 4px; line-height:1.4; }
+  .nuwx section { margin-bottom:28px; }
+  .nuwx ol, .nuwx ul { padding-left:1.3em; margin:0; }
+  .nuwx li { margin-bottom:6px; }
+  .nuwx p { margin:0 0 8px; }
+  .nuwx .nuwx-faq p { opacity:.8; }
+  .nuwx a { color:inherit; }
+  .nuwx-ad { margin:32px 0 0; }
+  .nuwx-ad:empty { display:none; }
+  .nuwx-foot { margin-top:32px; padding-top:20px; border-top:1px solid rgba(127,127,127,.35); font-size:14px; opacity:.9; }
+  .nuwx-foot h2 { font-size:16px; margin:0 0 6px; }
+  .nuwx-install { font:inherit; font-size:15px; min-height:40px; padding:6px 16px; border-radius:20px; border:1.5px solid currentColor; background:transparent; color:inherit; cursor:pointer; margin:4px 0 10px; }
+  .nuwx-install[hidden] { display:none; }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><b>8-bit 音樂工作室</b>CHIPTUNE STUDIO</h1>
+    <button id="play" title="空白鍵 Space">▶ 播放<span class="en">PLAY</span></button>
+    <div class="seg" role="group" aria-label="播放範圍">
+      <button data-mode="pattern">樂段循環<span class="en">LOOP</span></button>
+      <button data-mode="song">整首<span class="en">SONG</span></button>
+    </div>
+    <label>速度<span class="en">BPM</span><input id="bpm" type="number" min="40" max="300"></label>
+    <label>音量<span class="en">VOL</span><input id="mvol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+    <button id="theme" aria-pressed="false">☾ 夜間模式<span class="en">NIGHT</span></button>
+  </header>
+
+  <div class="bar">
+    <label>曲庫<span class="en">LIBRARY</span><select id="lib"></select></label>
+    <label>曲名<span class="en">TITLE</span><input id="sname" type="text" maxlength="40"></label>
+    <button id="bSave">儲存<span class="en">SAVE</span></button>
+    <button id="bNew">新曲<span class="en">NEW</span></button>
+    <button id="bDel">刪除作品<span class="en">DEL</span></button>
+    <span class="sep"></span>
+    <button id="bUndo" title="Ctrl+Z">復原<span class="en">UNDO</span></button>
+    <button id="bRedo" title="Ctrl+Y">重做<span class="en">REDO</span></button>
+    <button id="bRec">錄製音檔<span class="en">EXPORT AUDIO</span></button>
+    <button id="bExp">匯出專案<span class="en">.JSON</span></button>
+    <button id="bImp">匯入專案<span class="en">IMPORT</span></button>
+    <input id="fImp" type="file" accept=".json,application/json" hidden>
+  </div>
+  <p class="small" style="margin:-4px 4px 0">曲庫共 50 首：「經典名曲」是公有領域的古典樂、民謠與童謠的 8-bit 改編，「原創遊戲風」是本工具自製的遊戲場景曲。</p>
+
+  <div class="tracks" id="tracks"></div>
+
+  <div class="bar" id="tools">
+    <label>音階<span class="en">SCALE</span><select id="scale"></select></label>
+    <label>主音<span class="en">KEY</span><select id="root"></select></label>
+    <label>音長<span class="en">LENGTH</span><select id="len"></select></label>
+    <label>樂段長度<span class="en">STEPS</span><select id="steps"></select></label>
+    <label>拍號<span class="en">TIME</span><select id="barsel"></select></label>
+    <button id="octUp">▲ 高八度<span class="en">OCT+</span></button>
+    <button id="octDn">▼ 低八度<span class="en">OCT-</span></button>
+    <button id="bClr">清空此軌<span class="en">CLEAR</span></button>
+    <button id="bIdea" title="依目前音階隨機產生這一軌">隨機靈感<span class="en">IDEA</span></button>
+    <button id="bKb" aria-pressed="false" title="用電腦鍵盤彈奏目前聲道">鍵盤彈奏<span class="en">KEYS</span></button>
+    <button id="bRecIn" aria-pressed="false" title="把彈的音寫進格子">錄入<span class="en">REC</span></button>
+  </div>
+
+  <div class="screen">
+    <p class="hint" id="hint"></p>
+    <div id="gw">
+      <canvas id="labels" aria-label="音高標示，點一下可試聽"></canvas>
+      <div id="hs"><canvas id="grid" aria-label="編曲格子：點空格放音符，點音符刪除"></canvas></div>
+    </div>
+  </div>
+
+  <div class="arr">
+    <section>
+      <h2>樂段<span class="en">PATTERNS</span></h2>
+      <div class="chips" id="pats"></div>
+      <div class="chips">
+        <button id="pNew">＋新增<span class="en">NEW</span></button>
+        <button id="pDup">複製<span class="en">COPY</span></button>
+        <button id="pDel">刪除<span class="en">DEL</span></button>
+      </div>
+    </section>
+    <section>
+      <h2>播放順序<span class="en">SONG ORDER</span></h2>
+      <div class="chips" id="order"></div>
+      <div class="chips">
+        <button id="oAdd">＋加入目前樂段<span class="en">ADD</span></button>
+        <button id="oL">◀ 前移</button>
+        <button id="oR">後移 ▶</button>
+      </div>
+      <p class="small">點順序裡的方塊可選取並跳到該樂段編輯；「整首」模式會照這個順序播放與錄製。</p>
+    </section>
+  </div>
+
+  <section class="sfx">
+    <h2>音效產生器<span class="en">SOUND FX</span></h2>
+    <div class="chips" id="sfxList"></div>
+    <div class="sfxc">
+      <label>波形<span class="en">WAVE</span><select id="sfxW"><option value="p12">方波 12.5%</option><option value="p25">方波 25%</option><option value="p50">方波 50%</option><option value="tri">三角波</option><option value="noise">雜訊</option></select></label>
+      <label>音高<span class="en">PITCH</span><input id="sfxP" type="range" min="-24" max="24" step="1" value="0"></label>
+      <label>長度<span class="en">LENGTH</span><input id="sfxL" type="range" min="0.4" max="2.5" step="0.05" value="1"></label>
+      <button id="sfxPlay">▶ 再聽一次</button>
+      <button id="sfxRand">隨機產生<span class="en">RANDOM</span></button>
+      <button id="sfxRec">錄成音檔<span class="en">EXPORT</span></button>
+    </div>
+    <p class="small">點一個音效就會播放；調整波形、音高、長度後會自動重播。可以錄成音檔，拿去當簡報、影片或小遊戲的效果音。</p>
+  </section>
+
+  <div class="help">
+    <h2>操作說明<span class="en">HOW TO</span></h2>
+    <ul>
+      <li>點上方四張卡片切換聲道：方波一做主旋律、方波二做和聲、三角波做低音、雜訊做鼓。</li>
+      <li>在格子上點空格放音符，點音符刪除；按住拖曳可連續畫，右鍵也能刪除。</li>
+      <li>「音長」決定新音符佔幾格；每格是 16 分音符。半透明外框是其他聲道的音符，方便對和聲。</li>
+      <li>方波的「佔空比」改變音色：12.5% 細而尖、25% 是經典主旋律音色、50% 較圓厚。</li>
+      <li>「音階」只顯示該音階的音，亂點也不容易走音；選半音階可用全部 12 個音。</li>
+      <li>快捷鍵：空白鍵播放／停止、Ctrl+Z 復原、Ctrl+Y 重做、數字 1–4 切換聲道。</li>
+      <li>作品存在這個瀏覽器裡；要換電腦或備份，請用「匯出專案」存成 .json 檔。</li>
+      <li>「錄製音檔」會照播放順序即時錄一遍（需等一首的長度），存成 .webm 音檔。</li>
+      <li>聲道效果：「琶音」讓一個音快速輪流彈出和弦，是 8-bit 用單音做和弦的招牌技巧；「滑音」讓前後兩個音滑過去；「顫音」讓長音微微搖晃。</li>
+      <li>「鍵盤彈奏」開啟後，A S D F G H J K 這排是白鍵、W E T Y U O P 是黑鍵，Z／X 換八度；雜訊鼓用 A 踢鼓、S 小鼓、D 鈸。</li>
+      <li>再開「錄入」：沒播放時會從黃框位置逐格寫入（←／→ 移動黃框）；播放中按鍵會寫在當下那一格。</li>
+      <li>「隨機靈感」依目前音階產生這一軌；在方波二按會依方波一自動配三度和聲。不喜歡就按復原或再按一次。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <h3 id="mTitle"></h3><p id="mBody"></p><div id="mExtra"></div><div class="acts" id="mActs"></div>
+</div></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const NN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const nm=m=>NN[m%12]+(Math.floor(m/12)-1);
+const isBlack=m=>[1,3,6,8,10].includes(m%12);
+const letter=i=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]||('P'+i);
+function n2m(s){const r=/^([A-G])([#b]?)(-?\d)$/.exec(s);if(!r)throw new Error('bad note '+s);return 12*(+r[3]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[r[1]]+(r[2]==='#'?1:r[2]==='b'?-1:0)}
+const E=n=>Array(n).fill(null);
+const put=(a,i,m,l)=>{if(i<a.length)a[i]={m,l}};
+
+/* ---------- 曲譜小工具 ---------- */
+function mel(str,len){const a=E(len);let s=0;str.split(/\s+/).filter(t=>t&&t!=='|').forEach(tok=>{const[n,l]=tok.split(':');const L=+l||1;if(n!=='r'&&s<len)a[s]={m:n2m(n),l:Math.min(L,len-s)};s+=L});return a}
+function segs(bars,len,bar,fn){const a=E(len);bars.forEach((b,bi)=>{const parts=b.split('/');const sl=bar/parts.length;parts.forEach((p,si)=>fn(a,p,bi*bar+si*sl,sl))});for(let i=0;i<len;i++)if(a[i]&&i+a[i].l>len)a[i].l=len-i;return a}
+const bass=(bars,len,bar=16,kind='oct')=>segs(bars,len,bar,(a,p,s0,sl)=>{const m=n2m(p);for(let k=0;k<sl;k+=2){const alt=(k/2)%2;if(kind==='q'&&k%4)continue;put(a,s0+k,kind==='oct'&&alt?m+12:kind==='rf'&&alt?m+7:m,2)}});
+const stab=(bars,len,bar=16)=>segs(bars,len,bar,(a,p,s0,sl)=>{const m=n2m(p);for(let k=2;k<sl;k+=4)put(a,s0+k,m,2)});
+const pad=(bars,len,bar=16)=>segs(bars,len,bar,(a,p,s0,sl)=>put(a,s0,n2m(p),sl));
+const arp=(bars,len,bar=16,st=2)=>segs(bars,len,bar,(a,p,s0,sl)=>{const ns=p.split(',').map(n2m);for(let k=0,j=0;k<sl;k+=st,j++)put(a,s0+k,ns[j%ns.length],st)});
+const tr=(a,k)=>a.map(n=>n&&{m:n.m+k,l:n.l});
+const delay=(a,k)=>{const b=E(a.length);a.forEach((n,i)=>{if(n&&i+k<a.length)b[i+k]={m:n.m,l:Math.min(n.l,a.length-i-k)}});return b};
+const hits=(bars,len,bar,offs,l)=>segs(bars,len,bar,(a,p,s0,sl)=>{const ns=p.split(',').map(n2m);offs.filter(k=>k<sl).forEach((k,j)=>put(a,s0+k,ns[j%ns.length],l))});
+const cyc=(a,k)=>{const n=a.length,b=E(n);a.forEach((x,i)=>{if(x){const j=(i+k)%n;b[j]={m:x.m,l:Math.min(x.l,n-j)}}});return b};
+const cut=(a,s,n)=>a.slice(s,s+n).map((x,i)=>x&&{m:x.m,l:Math.min(x.l,n-i)});
+const DR={k:'k',s:'s',h:'h',x:'kh',o:'sh','.':''};
+const drums=(p,len)=>Array.from({length:len},(_,i)=>DR[p[i%p.length]]||'');
+function defSet(){const fx=()=>({vib:0,arp:'',slide:false});return{p1:{duty:.25,vol:.8,mute:false,solo:false,fx:fx()},p2:{duty:.5,vol:.5,mute:false,solo:false,fx:fx()},tri:{vol:.9,mute:false,solo:false,fx:fx()},noise:{vol:.7,mute:false,solo:false}}}
+function blankPat(steps,name){return{name,tracks:{p1:E(steps),p2:E(steps),tri:E(steps),noise:Array(steps).fill('')}}}
+function mk(name,bpm,steps,bar,scale,root,pats,order,set){const d=defSet();for(const k in set||{})Object.assign(d[k],set[k]);
+  return{name,bpm,steps,bar,scale,root,order,set:d,patterns:pats.map((p,i)=>{const b=blankPat(steps,letter(i));['p1','p2','tri','noise'].forEach(t=>{if(p[t])b.tracks[t]=p[t]});return b})}}
+
+/* ---------- 曲庫 ---------- */
+const PRESETS=[
+ {g:'pd',name:'貨郎 Korobeiniki（俄羅斯民謠）',make(){const L=64;
+  const A=mel('E5:4 B4:2 C5:2 D5:4 C5:2 B4:2 | A4:4 A4:2 C5:2 E5:4 D5:2 C5:2 | B4:6 C5:2 D5:4 E5:4 | C5:4 A4:4 A4:4 r:4',L);
+  const B=mel('r:2 D5:4 F5:2 A5:4 G5:2 F5:2 | E5:6 C5:2 E5:4 D5:2 C5:2 | B4:4 B4:2 C5:2 D5:4 E5:4 | C5:4 A4:4 A4:4 r:4',L);
+  const dr=drums('k.h.s.h.k.h.s.h.',L);
+  return mk('貨郎 Korobeiniki',144,L,16,'harm',9,[{p1:A,p2:stab(['G#4','E4','G#4','E4'],L),tri:bass(['E2','A2','E2','A2'],L),noise:dr},{p1:B,p2:stab(['F4','E4','G#4','E4'],L),tri:bass(['D2','C2','E2','A2'],L),noise:dr}],[0,1,0,1],{p2:{duty:.125,vol:.45}})}},
+ {g:'pd',name:'山大王的大廳 Hall of the Mountain King（葛利格）',make(){const L=64;
+  const A=mel('B4:2 C#5:2 D5:2 E5:2 F#5:2 D5:2 F#5:4 | F5:2 C#5:2 F5:4 E5:2 C5:2 E5:4 | B4:2 C#5:2 D5:2 E5:2 F#5:2 D5:2 F#5:2 B5:2 | A5:2 F#5:2 D5:2 F#5:2 A5:8',L),B=tr(A,-5);
+  return mk('山大王的大廳 Mountain King',132,L,16,'chromatic',11,[{p1:A,p2:tr(A,-12),tri:bass(['B2','F#2','B2','F#2/B2'],L,16,'q'),noise:drums('k...h...k...h...',L)},{p1:B,p2:tr(B,-12),tri:bass(['F#2','C#2','F#2','C#2/F#2'],L,16,'q'),noise:drums('k.h.s.h.k.h.s.hh',L)}],[0,0,1,0],{p2:{vol:.4}})}},
+ {g:'pd',name:'快樂頌 Ode to Joy（貝多芬）',make(){const L=64;
+  const A=mel('E5:4 E5:4 F5:4 G5:4 | G5:4 F5:4 E5:4 D5:4 | C5:4 C5:4 D5:4 E5:4 | E5:6 D5:2 D5:8',L);
+  const B=mel('E5:4 E5:4 F5:4 G5:4 | G5:4 F5:4 E5:4 D5:4 | C5:4 C5:4 D5:4 E5:4 | D5:6 C5:2 C5:8',L);
+  const C=mel('D5:4 D5:4 E5:4 C5:4 | D5:4 E5:2 F5:2 E5:4 C5:4 | D5:4 E5:2 F5:2 E5:4 D5:4 | C5:4 D5:4 G4:8',L);
+  const dr=drums('k.h.s.h.',L);
+  return mk('快樂頌 Ode to Joy',120,L,16,'major',0,[{p1:A,p2:pad(['C4','B3','C4','B3'],L),tri:bass(['C3','G2','C3','G2'],L,16,'rf'),noise:dr},{p1:B,p2:pad(['C4','B3','C4','B3/C4'],L),tri:bass(['C3','G2','C3','G2/C3'],L,16,'rf'),noise:dr},{p1:C,p2:pad(['B3/C4','B3/C4','B3/D4','C4/B3'],L),tri:bass(['G2/C3','G2/C3','G2/D3','C3/G2'],L,16,'rf'),noise:dr}],[0,1,2,1],{p2:{vol:.35}})}},
+ {g:'pd',name:'給愛麗絲 Für Elise（貝多芬）',make(){const L=48;
+  const A=mel('E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 G#4:1 B4:1 | C5:2 r:1 E4:1 E5:1 D#5:1 | E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 | A4:2 r:1 C4:1 E4:1 A4:1 | B4:2 r:1 E4:1 C5:1 B4:1 | A4:4 E5:1 D#5:1',L);
+  const T=mel('r:6 | A2:1 E3:1 A3:1 r:3 | E2:1 E3:1 G#3:1 r:3 | A2:1 E3:1 A3:1 r:3 | r:6 | A2:1 E3:1 A3:1 r:3 | E2:1 E3:1 G#3:1 r:3 | A2:1 E3:1 A3:1 r:3',L);
+  return mk('給愛麗絲 Für Elise',104,L,6,'chromatic',9,[{p1:A,tri:T}],[0,0],{p1:{duty:.5,vol:.7}})}},
+ {g:'pd',name:'G大調小步舞曲 Minuet in G（佩措爾德）',make(){const L=48;
+  const A=mel('D5:4 G4:2 A4:2 B4:2 C5:2 | D5:4 G4:4 G4:4 | E5:4 C5:2 D5:2 E5:2 F#5:2 | G5:4 G4:4 G4:4',L);
+  const B=mel('C5:4 D5:2 C5:2 B4:2 A4:2 | B4:4 C5:2 B4:2 A4:2 G4:2 | F#4:4 G4:2 A4:2 B4:2 G4:2 | A4:12',L);
+  return mk('小步舞曲 Minuet in G',132,L,12,'major',7,[{p1:A,tri:pad(['G2','B2','C3','B2'],L,12)},{p1:B,tri:pad(['A2','G2','D3','D2'],L,12)}],[0,1],{p1:{duty:.5}})}},
+ {g:'or',name:'草原冒險 Meadow Run（原創）',make(){const L=64;
+  const A=mel('C5:2 E5:2 G5:3 E5:1 A5:2 G5:2 E5:4 | F5:2 E5:2 D5:2 E5:2 C5:4 r:4 | D5:2 F5:2 A5:3 F5:1 B5:2 A5:2 F5:4 | G5:2 F5:2 E5:2 D5:2 G5:6 r:2',L);
+  const B=mel('E5:2 G5:2 C6:4 B5:2 A5:2 G5:4 | A5:2 F5:2 D5:4 G5:2 E5:2 C5:4 | F5:2 A5:2 G5:2 E5:2 D5:2 E5:2 F5:2 D5:2 | C5:4 G4:2 E4:2 C5:8',L);
+  const dr=drums('k.h.s.h.k.k.s.h.',L);
+  return mk('草原冒險 Meadow Run',150,L,16,'major',0,[{p1:A,p2:stab(['E4','A4/E4','F4','B4'],L),tri:bass(['C3','F2/C3','D3','G2'],L,16,'rf'),noise:dr},{p1:B,p2:stab(['E4','F4/E4','F4/D4','E4'],L),tri:bass(['C3','D3/C3','D3/G2','C3'],L,16,'rf'),noise:dr}],[0,1,0,1])}},
+ {g:'or',name:'迷宮追逐 Maze Chase（原創）',make(){const L=64;
+  const A=mel('A4:1 C5:1 E5:1 A5:1 G#5:2 E5:2 F5:2 E5:2 D5:2 C5:2 | B4:1 D5:1 F5:1 B5:1 A5:2 F5:2 E5:4 r:4 | C5:1 E5:1 A5:1 C6:1 B5:2 A5:2 G#5:2 A5:2 B5:2 G#5:2 | E5:2 r:2 E5:2 r:2 E6:4 r:4',L);
+  const B=mel('F5:2 E5:2 D5:2 C5:2 D5:4 A4:4 | E5:2 D5:2 C5:2 B4:2 C5:4 A4:4 | D5:2 C5:2 B4:2 A4:2 G#4:2 B4:2 D5:2 F5:2 | E5:6 D#5:1 E5:1 G#5:4 B5:4',L);
+  const dr=drums('x.h.o.h.x.h.o.h.',L);
+  return mk('迷宮追逐 Maze Chase',160,L,16,'chromatic',9,[{p1:A,p2:delay(A,3),tri:bass(['A2','E2','A2','E2'],L),noise:dr},{p1:B,p2:delay(B,3),tri:bass(['D2','A2','E2','E2'],L),noise:dr}],[0,1],{p1:{duty:.125},p2:{duty:.125,vol:.28}})}},
+ {g:'or',name:'地城探索 Dungeon Crawl（原創）',make(){const L=64;
+  const A=mel('D5:4 F5:4 E5:2 D5:2 C#5:4 | D5:2 E5:2 F5:2 G5:2 A5:8 | A#5:4 A5:4 G5:2 F5:2 E5:4 | F5:2 E5:2 D5:2 C#5:2 D5:8',L);
+  const B=mel('A4:4 A#4:2 A4:2 G4:4 F4:4 | E4:2 F4:2 G4:2 A4:2 D4:8 | G4:4 A#4:4 A4:2 G4:2 F4:4 | E4:4 C#4:4 D4:8',L);
+  const dr=drums('k.......s.......',L);
+  return mk('地城探索 Dungeon Crawl',92,L,16,'harm',2,[{p1:A,p2:arp(['D4,F4,A4','D4,F4,A4','G4,A#4,D5','A3,C#4,E4/D4,F4,A4'],L),tri:pad(['D3','D3','G2','A2/D3'],L),noise:dr},{p1:B,p2:arp(['D4,F4,A4/A#3,D4,F4','C4,E4,G4/D4,F4,A4','G3,A#3,D4','A3,C#4,E4/D4,F4,A4'],L),tri:pad(['D3/A#2','C3/D3','G2','A2/D3'],L),noise:dr}],[0,1],{p1:{duty:.5,vol:.7},p2:{duty:.25,vol:.3}})}},
+ {g:'or',name:'魔王決戰 Boss Battle（原創）',make(){const L=64;
+  const A=mel('E5:2 E5:1 E5:1 G5:2 E5:2 A5:2 G5:2 F#5:2 D5:2 | E5:2 E5:1 E5:1 G5:2 E5:2 B5:4 A5:4 | C6:2 B5:2 A5:2 G5:2 F#5:2 G5:2 A5:2 F#5:2 | E5:4 B4:4 D#5:4 F#5:4',L);
+  const B=mel('G5:4 F#5:4 E5:4 D5:4 | C5:4 D5:4 E5:4 B4:4 | C5:2 E5:2 A5:4 G5:2 E5:2 B5:4 | B5:8 D#6:4 F#5:4',L);
+  const dr=drums('x.hko.hkx.hko.hh',L);
+  return mk('魔王決戰 Boss Battle',168,L,16,'chromatic',4,[{p1:A,p2:arp(['E4,G4,B4','E4,G4,B4','A4,C5,E5/D4,F#4,A4','B3,D#4,F#4'],L,16,1),tri:bass(['E2','E2','A2/D2','B2'],L),noise:dr},{p1:B,p2:arp(['C4,E4,G4','A3,C4,E4','A3,C4,E4/E4,G4,B4','B3,D#4,F#4'],L,16,1),tri:bass(['C2','A2','A2/E2','B2'],L),noise:dr}],[0,0,1,0],{p2:{duty:.25,vol:.22}})}},
+ {g:'or',name:'過關勝利 Stage Clear（原創）',make(){const L=32;
+  return mk('過關勝利 Stage Clear',132,L,16,'major',0,[{p1:mel('G4:1 C5:1 E5:1 G5:1 C6:4 A5:2 B5:2 C6:4 | D6:2 C6:2 B5:2 D6:2 C6:8',L),p2:mel('E4:1 G4:1 C5:1 E5:1 E5:4 F5:2 G5:2 E5:4 | F5:2 E5:2 D5:2 F5:2 E5:8',L),tri:mel('C3:4 F3:4 G3:4 C3:4 | G2:8 C3:8',L),noise:drums('k.k.k.k.s.s.s.s.x.......x.......',L)}],[0])}},
+ {g:'pd',name:'兩隻老虎 Frère Jacques（法國民謠・輪唱版）',make(){const N=128;
+  const M=mel('C5:4 D5:4 E5:4 C5:4 C5:4 D5:4 E5:4 C5:4 E5:4 F5:4 G5:8 E5:4 F5:4 G5:8 G5:2 A5:2 G5:2 F5:2 E5:4 C5:4 G5:2 A5:2 G5:2 F5:2 E5:4 C5:4 C5:4 G4:4 C5:8 C5:4 G4:4 C5:8',N);
+  const R=tr(cyc(M,32),-12),T=bass(Array(8).fill('C3'),N,16,'rf'),D=drums('k...h...s...h...',N);
+  const pt=i=>({p1:cut(M,i*64,64),p2:cut(R,i*64,64),tri:cut(T,i*64,64),noise:D.slice(i*64,i*64+64)});
+  return mk('兩隻老虎 Frère Jacques',120,64,16,'major',0,[pt(0),pt(1)],[0,1,0,1],{p2:{duty:.125,vol:.45}})}},
+ {g:'pd',name:'小蜜蜂 Hänschen klein（德國童謠）',make(){const L=64;
+  const s=['G5:4 E5:4 E5:8 | F5:4 D5:4 D5:8 | C5:4 D5:4 E5:4 F5:4 | G5:4 G5:4 G5:8','G5:4 E5:4 E5:8 | F5:4 D5:4 D5:8 | C5:4 E5:4 G5:4 G5:4 | E5:16','D5:4 D5:4 D5:4 D5:4 | D5:4 E5:4 F5:8 | E5:4 E5:4 E5:4 E5:4 | E5:4 F5:4 G5:8','G5:4 E5:4 E5:8 | F5:4 D5:4 D5:8 | C5:4 E5:4 G5:4 G5:4 | C5:16'];
+  const rt=[['C3','G2','C3','C3'],['C3','G2','C3','C3'],['G2','G2','C3','C3'],['C3','G2','C3','C3']],st=[['E4','D4','E4','E4'],['E4','D4','E4','E4'],['D4','D4','E4','E4'],['E4','D4','E4','E4']];
+  return mk('小蜜蜂 Hänschen klein',120,L,16,'major',0,s.map((x,i)=>({p1:mel(x,L),p2:stab(st[i],L),tri:bass(rt[i],L,16,'rf'),noise:drums('k.h.s.h.',L)})),[0,1,2,3],{p2:{duty:.125,vol:.4}})}},
+ {g:'pd',name:'倫敦鐵橋 London Bridge（英國童謠）',make(){const L=64;
+  return mk('倫敦鐵橋 London Bridge',126,L,16,'major',0,[{p1:mel('G5:3 A5:1 G5:2 F5:2 E5:2 F5:2 G5:4 | D5:2 E5:2 F5:4 E5:2 F5:2 G5:4 | G5:3 A5:1 G5:2 F5:2 E5:2 F5:2 G5:4 | D5:4 G5:4 E5:2 C5:6',L),p2:stab(['E4','D4/E4','E4','D4/E4'],L),tri:bass(['C3','G2/C3','C3','G2/C3'],L,16,'rf'),noise:drums('k.h.s.h.k.h.s.hh',L)}],[0,0],{p2:{vol:.4}})}},
+ {g:'pd',name:'生日快樂 Happy Birthday',make(){const L=96;
+  return mk('生日快樂 Happy Birthday',112,L,12,'major',0,[{p1:mel('A4:4 G4:4 C5:4 | B4:8 G4:3 G4:1 | A4:4 G4:4 D5:4 | C5:8 G4:3 G4:1 | G5:4 E5:4 C5:4 | B4:4 A4:4 F5:3 F5:1 | E5:4 C5:4 D5:4 | C5:8 G4:3 G4:1',L),
+   p2:hits(['E4,G4','D4,G4','D4,F4','E4,G4','E4,G4','F4,A4','E4,G4/D4,G4','E4,G4'],L,12,[4,8],3),tri:pad(['C3','G2','G2','C3','C3','F2','C3/G2','C3'],L,12),noise:drums('k...h...h...',L)}],[0],{p1:{duty:.5},p2:{vol:.35},noise:{vol:.4}})}},
+ {g:'pd',name:'綠袖子 Greensleeves（英格蘭民謠）',make(){const L=96;
+  return mk('綠袖子 Greensleeves',92,L,12,'chromatic',9,[{p1:mel('C5:4 D5:2 E5:3 F5:1 E5:2 | D5:4 B4:2 G4:3 A4:1 B4:2 | C5:4 A4:2 A4:3 G#4:1 A4:2 | B4:4 G#4:2 E4:4 A4:2 | C5:4 D5:2 E5:3 F5:1 E5:2 | D5:4 B4:2 G4:3 A4:1 B4:2 | C5:3 B4:1 A4:2 G#4:3 F#4:1 G#4:2 | A4:6 r:4 A4:2',L),
+   p2:pad(['C4','B3','C4','G#3','C4','B3','C4/B3','C4'],L,12),tri:pad(['A2','G2','A2','E2','A2','G2','A2/E2','A2'],L,12)}],[0,0],{p1:{duty:.5,vol:.75},p2:{duty:.25,vol:.3}})}},
+ {g:'pd',name:'卡農 Canon in D（帕海貝爾）',make(){const L=64;
+  const A=mel('F#5:8 E5:8 | D5:8 C#5:8 | B4:8 A4:8 | B4:8 C#5:8',L),B=mel('D5:4 F#5:4 A5:4 G5:4 | F#5:4 D5:4 F#5:4 E5:4 | D5:4 B4:4 D5:4 A5:4 | G5:4 B5:4 A5:4 G5:4',L),T=pad(['D3/A2','B2/F#2','G2/D2','G2/A2'],L);
+  return mk('卡農 Canon in D',72,L,16,'major',2,[{p1:A,tri:T},{p1:B,p2:tr(A,-12),tri:T}],[0,1,1],{p1:{duty:.5,vol:.75},p2:{duty:.25,vol:.45}})}},
+ {g:'pd',name:'D小調觸技曲與賦格 Toccata（巴哈）',make(){const L=64;
+  const A=mel('A5:1 G5:1 A5:10 r:4 | G5:1 F5:1 E5:1 D5:1 C#5:4 D5:8 | A4:1 G4:1 A4:10 r:4 | E4:2 F4:2 C#4:2 D4:10',L);
+  return mk('觸技曲 Toccata',72,L,16,'chromatic',2,[{p1:A,p2:tr(A,-12),tri:pad(['D2','A1/D2','D2','A1/D2'],L)}],[0,0],{p1:{duty:.25},p2:{duty:.5,vol:.5}})}},
+ {g:'pd',name:'命運交響曲 Symphony No.5（貝多芬）',make(){const L=64;
+  const A=mel('r:2 G5:2 G5:2 G5:2 D#5:20 r:4 r:2 F5:2 F5:2 F5:2 D5:24',L);
+  const p={p1:A,p2:tr(A,-12),tri:tr(A,-24)};
+  return mk('命運 Symphony No.5',108,L,16,'chromatic',0,[p,Object.assign({},p,{noise:drums('x.hko.hkx.hko.hh',L)})],[0,1],{p2:{vol:.5}})}},
+ {g:'pd',name:'晨歌 Morning Mood（葛利格）',make(){const L=48;
+  return mk('晨歌 Morning Mood',96,L,12,'major',0,[{p1:mel('G5:2 E5:2 D5:2 C5:2 D5:2 E5:2 | G5:2 E5:2 D5:2 C5:2 D5:2 E5:2 | G5:2 E5:2 G5:2 A5:2 E5:2 A5:2 | G5:2 E5:2 D5:2 C5:6',L),p2:pad(['E4','E4','C4','E4'],L,12),tri:pad(['C3','C3','F2','C3'],L,12)}],[0,0],{p1:{duty:.5,vol:.7},p2:{vol:.3}})}},
+ {g:'pd',name:'演藝人 The Entertainer（史考特・喬普林）',make(){const L=64;
+  const A=mel('E5:1 C6:2 E5:1 C6:2 E5:1 C6:6 C6:1 D6:1 D#6:1 | E6:1 C6:1 D6:1 E6:2 B5:1 D6:2 C6:6 D5:1 D#5:1 | E5:1 C6:2 E5:1 C6:2 E5:1 C6:6 C6:1 D6:1 D#6:1 | A5:1 G5:1 F#5:1 A5:1 C6:1 E6:2 D6:1 C6:1 A5:1 D6:4 D5:1 D#5:1',L);
+  return mk('演藝人 The Entertainer',96,L,16,'chromatic',0,[{p1:A,p2:hits(['E4,G4','E4,G4','E4,G4','F#4,C5/F4,B4'],L,16,[4,12],2),tri:hits(['C3','C3','C3','D3/G2'],L,16,[0,8],2)}],[0,0],{p1:{duty:.5,vol:.7},p2:{duty:.25,vol:.4}})}},
+ {g:'or',name:'標題畫面 Title Screen（原創）',make(){const L=64;
+  const A=mel('D5:4 A4:2 D5:2 F#5:4 E5:2 D5:2 | E5:4 C#5:2 A4:2 E5:8 | G5:4 F#5:2 E5:2 D5:4 B4:2 D5:2 | C#5:4 E5:4 A5:8',L);
+  const B=mel('B5:4 A5:2 G5:2 F#5:4 D5:4 | G5:4 F#5:2 E5:2 D5:8 | E5:2 F#5:2 G5:4 A5:2 G5:2 F#5:4 | E5:4 C#5:4 D5:8',L),dr=drums('k...s...k.k.s...',L);
+  return mk('標題畫面 Title Screen',120,L,16,'major',2,[{p1:A,p2:stab(['F#4','C#4','B3','C#4'],L),tri:bass(['D3','A2','G2','A2'],L,16,'rf'),noise:dr},{p1:B,p2:stab(['B3','G3/F#4','C#4','C#4/F#4'],L),tri:bass(['G2','E2/D2','A2','A2/D2'],L,16,'rf'),noise:dr}],[0,1])}},
+ {g:'or',name:'寧靜村莊 Quiet Village（原創）',make(){const L=48;
+  const A=mel('A4:2 C5:2 F5:4 E5:2 F5:2 | G5:4 A5:4 G5:4 | F5:2 E5:2 D5:4 C5:4 | F5:12',L),B=mel('D5:2 F5:2 A#5:4 A5:2 G5:2 | A5:4 F5:4 C5:4 | D5:2 E5:2 F5:4 G5:2 E5:2 | F5:12',L),dr=drums('k...h...h...',L);
+  return mk('寧靜村莊 Quiet Village',112,L,12,'major',5,[{p1:A,p2:hits(['A3,C4','G3,E4','A#3,D4','A3,C4'],L,12,[4,8],3),tri:hits(['F2','C3','A#2','F2'],L,12,[0],4),noise:dr},{p1:B,p2:hits(['A#3,D4','A3,C4','G3,E4','A3,C4'],L,12,[4,8],3),tri:hits(['A#2','F2','C3','F2'],L,12,[0],4),noise:dr}],[0,1],{p1:{duty:.5,vol:.7},p2:{duty:.25,vol:.35},noise:{vol:.4}})}},
+ {g:'or',name:'道具商店 Item Shop（原創）',make(){const L=64;
+  const A=mel('G5:2 B5:2 D6:2 B5:2 C6:4 A5:4 | B5:2 G5:2 A5:2 F#5:2 G5:8 | E5:2 G5:2 C6:2 G5:2 B5:2 G5:2 A5:4 | F#5:2 A5:2 D6:2 C6:2 B5:4 A5:4',L);
+  const B=mel('G5:2 B5:2 D6:2 B5:2 C6:4 A5:4 | B5:2 G5:2 E5:2 G5:2 A5:8 | C6:2 B5:2 A5:2 G5:2 F#5:2 E5:2 D5:4 | G5:4 D5:4 G5:8',L),dr=drums('k.hhs.h.k.hhs.h.',L);
+  return mk('道具商店 Item Shop',132,L,16,'major',7,[{p1:A,p2:stab(['B3/E4','B3/C4','E4','C4'],L),tri:bass(['G2/C3','G2/D3','C3','D3'],L),noise:dr},{p1:B,p2:stab(['B3/E4','B3/C4','C4/F#4','B3'],L),tri:bass(['G2/C3','E2/A2','A2/D3','G2/D2'],L),noise:dr}],[0,1],{p1:{duty:.5,vol:.7},p2:{duty:.25,vol:.4}})}},
+ {g:'or',name:'海底神殿 Sunken Temple（原創）',make(){const L=64;
+  const A=mel('B4:8 E5:4 F#5:4 | G5:8 F#5:4 D5:4 | E5:8 B4:4 C5:4 | B4:16',L),B=mel('C5:8 E5:4 G5:4 | F#5:8 D5:4 A5:4 | G5:6 F#5:2 E5:4 D5:4 | E5:16',L),dr=drums('k.......h.......',L);
+  return mk('海底神殿 Sunken Temple',84,L,16,'chromatic',4,[{p1:A,p2:arp(['E4,G4,B4,D5','D4,F#4,A4,D5','C4,E4,G4,B4','B3,D#4,F#4,B4'],L),tri:pad(['E2','D2','C2','B1'],L),noise:dr},{p1:B,p2:arp(['C4,E4,G4,B4','D4,F#4,A4,C5','C4,E4,G4/D4,F#4,A4','E4,G4,B4,D5'],L),tri:pad(['C2','D2','C2/D2','E2'],L),noise:dr}],[0,1],{p1:{duty:.5,vol:.7},p2:{duty:.125,vol:.3},noise:{vol:.4}})}},
+ {g:'or',name:'冰雪山脈 Frost Peaks（原創）',make(){const L=64;
+  const A=mel('E6:2 D6:2 C6:2 B5:2 A5:4 E5:4 | F5:2 G5:2 A5:2 B5:2 C6:4 B5:4 | A5:2 G5:2 F5:2 E5:2 D5:4 F5:4 | E5:8 G#5:8',L);
+  const B=mel('A5:2 C6:2 E6:4 D6:2 C6:2 B5:4 | C6:2 B5:2 A5:4 G5:2 F5:2 E5:4 | F5:2 E5:2 D5:4 B4:2 D5:2 E5:4 | A5:16',L),dr=drums('k...h.h.s...h.h.',L);
+  return mk('冰雪山脈 Frost Peaks',132,L,16,'chromatic',9,[{p1:A,p2:delay(A,3),tri:bass(['A2','F2','D2','E2'],L,16,'rf'),noise:dr},{p1:B,p2:delay(B,3),tri:bass(['A2','F2/C3','D2/E2','A2'],L,16,'rf'),noise:dr}],[0,1],{p1:{duty:.125},p2:{duty:.125,vol:.25}})}},
+ {g:'or',name:'沙漠遺跡 Desert Ruins（原創）',make(){const L=64;
+  const A=mel('E5:2 F5:2 G#5:4 F5:2 E5:2 F5:4 | E5:2 D5:2 C5:2 B4:2 C5:4 B4:4 | A4:2 B4:2 C5:2 D5:2 E5:4 F5:2 G#5:2 | F5:4 E5:12',L);
+  const B=mel('A5:4 G#5:2 F5:2 G#5:4 E5:4 | F5:2 E5:2 D5:2 C5:2 D5:8 | C5:2 D5:2 E5:2 F5:2 G#5:2 F5:2 E5:2 D5:2 | E5:16',L),dr=drums('k..k..s.k..k..s.',L);
+  return mk('沙漠遺跡 Desert Ruins',116,L,16,'chromatic',4,[{p1:A,p2:arp(['E4,B4','E4,B4','A4,E4/E4,B4','F4,C5/E4,B4'],L),tri:bass(['E2','E2','A2/E2','F2/E2'],L,16,'q'),noise:dr},{p1:B,p2:arp(['A4,E4/E4,B4','D4,A4','A4,E4/E4,B4','E4,B4'],L),tri:bass(['A2/E2','D2','A2/E2','E2'],L,16,'q'),noise:dr}],[0,1],{p2:{duty:.5,vol:.3}})}},
+ {g:'or',name:'太空射擊 Star Blaster（原創）',make(){const L=64;
+  const A=mel('D5:2 A5:2 D6:2 A5:2 F5:2 A5:2 C6:2 A5:2 | A#5:4 A5:4 G5:4 E5:4 | D5:2 A5:2 D6:2 A5:2 F5:2 A5:2 E6:2 C6:2 | D6:8 r:4 A5:4',L);
+  const B=mel('F5:4 G5:4 A5:4 C6:4 | A#5:4 A5:2 G5:2 A5:8 | G5:4 A5:4 A#5:4 D6:4 | C#6:8 E6:8',L),dr=drums('x.hkohh.x.hkoh.h',L);
+  return mk('太空射擊 Star Blaster',176,L,16,'chromatic',2,[{p1:A,p2:arp(['D4,F4,A4','A#3,D4,F4/C4,E4,G4','D4,F4,A4','D4,F4,A4/A3,C#4,E4'],L,16,1),tri:bass(['D2','A#1/C2','D2','D2/A1'],L),noise:dr},{p1:B,p2:arp(['F4,A4,C5','A#3,D4,F4','G3,A#3,D4','A3,C#4,E4'],L,16,1),tri:bass(['F2','A#1','G1','A1'],L),noise:dr}],[0,0,1,0],{p2:{duty:.25,vol:.22}})}},
+ {g:'or',name:'賽車狂飆 Turbo Racer（原創）',make(){const L=64;
+  const A=mel('G5:2 G5:2 A5:2 B5:2 D6:4 B5:4 | C6:2 B5:2 A5:2 G5:2 A5:8 | G5:2 G5:2 A5:2 B5:2 D6:4 G6:4 | F#6:4 E6:4 D6:8',L);
+  const B=mel('E6:4 D6:4 B5:4 G5:4 | C6:4 B5:4 A5:8 | B5:2 C6:2 D6:4 E6:2 D6:2 B5:4 | A5:4 F#5:4 G5:8',L),dr=drums('x.hho.hhx.hho.hh',L);
+  return mk('賽車狂飆 Turbo Racer',172,L,16,'major',7,[{p1:A,p2:stab(['D4','E4','D4','D4/F#4'],L),tri:bass(['G2','C3/A2','G2','D3'],L),noise:dr},{p1:B,p2:stab(['E4','E4','D4','F#4/D4'],L),tri:bass(['E2','C3','G2','D2/G2'],L),noise:dr}],[0,1],{p2:{duty:.125,vol:.4}})}},
+ {g:'or',name:'鬼屋驚魂 Haunted Manor（原創）',make(){const L=64;
+  const A=mel('E5:2 D#5:2 E5:2 G5:2 F#5:4 r:4 | E5:2 D#5:2 E5:2 A#5:2 A5:4 r:4 | G5:2 F#5:2 F5:2 E5:2 D#5:2 E5:2 F5:2 F#5:2 | G5:4 F#5:4 D#5:8',L);
+  const B=mel('B4:4 C5:4 B4:4 A#4:4 | B4:2 E5:2 G5:2 B5:2 A#5:8 | A5:4 G#5:4 G5:4 F#5:4 | F5:4 E5:4 D#5:4 B4:4',L),dr=drums('k.....k.....s...',L);
+  return mk('鬼屋驚魂 Haunted Manor',100,L,16,'chromatic',4,[{p1:A,p2:arp(['E4,A#4','E4,A#4','C4,F#4','B3,F4'],L,16,4),tri:pad(['E2','E2','C2','B1'],L),noise:dr},{p1:B,p2:arp(['E4,A#4','E4,A#4','F4,B4/E4,A#4','B3,F4'],L,16,4),tri:pad(['E2','E2','F2/E2','B1'],L),noise:dr}],[0,1],{p1:{duty:.125},p2:{duty:.5,vol:.3},noise:{vol:.5}})}},
+ {g:'or',name:'片尾名單 Ending Credits（原創）',make(){const L=64;
+  const A=mel('E5:4 G5:4 C6:6 B5:2 | A5:4 G5:4 E5:8 | F5:4 A5:4 D6:6 C6:2 | B5:4 G5:4 D5:8',L);
+  const B=mel('C6:4 B5:2 A5:2 G5:4 E5:4 | F5:4 E5:2 D5:2 C5:8 | D5:2 E5:2 F5:2 A5:2 G5:4 B4:4 | C5:16',L),dr=drums('k...h...s...h...',L);
+  return mk('片尾名單 Ending Credits',104,L,16,'major',0,[{p1:A,p2:arp(['C4,E4,G4','A3,C4,E4','D4,F4,A4','B3,D4,G4'],L),tri:pad(['C3','A2','D3','G2'],L),noise:dr},{p1:B,p2:arp(['A3,C4,E4/C4,E4,G4','F3,A3,C4/C4,E4,G4','D4,F4,A4/B3,D4,G4','C4,E4,G4'],L),tri:pad(['A2/C3','F2/C3','D3/G2','C3'],L),noise:dr}],[0,1,0,1],{p1:{duty:.5,vol:.75},p2:{duty:.25,vol:.3},noise:{vol:.5}})}},
+ {g:'pd',name:'小星星 Twinkle Twinkle（法國民謠）',make(){const L=64;
+  const A=mel('C5:4 C5:4 G5:4 G5:4 | A5:4 A5:4 G5:8 | F5:4 F5:4 E5:4 E5:4 | D5:4 D5:4 C5:8',L),B=mel('G5:4 G5:4 F5:4 F5:4 | E5:4 E5:4 D5:8 | G5:4 G5:4 F5:4 F5:4 | E5:4 E5:4 D5:8',L),dr=drums('k...h...s...h...',L);
+  return mk('小星星 Twinkle Twinkle',112,L,16,'major',0,[{p1:A,p2:stab(['E4','F4/E4','A4/G4','F4/E4'],L),tri:bass(['C3','F2/C3','F2/C3','G2/C3'],L,16,'rf'),noise:dr},{p1:B,p2:stab(['E4/F4','G4/F4','E4/F4','G4/F4'],L),tri:bass(['C3/G2','C3/G2','C3/G2','C3/G2'],L,16,'rf'),noise:dr}],[0,1,0],{p1:{duty:.5},p2:{duty:.125,vol:.4}})}},
+ {g:'pd',name:'瑪莉有隻小綿羊 Mary Had a Little Lamb（美國童謠）',make(){const L=64;
+  const A=mel('E5:4 D5:4 C5:4 D5:4 | E5:4 E5:4 E5:8 | D5:4 D5:4 D5:8 | E5:4 G5:4 G5:8',L),B=mel('E5:4 D5:4 C5:4 D5:4 | E5:4 E5:4 E5:4 E5:4 | D5:4 D5:4 E5:4 D5:4 | C5:16',L),dr=drums('k.h.s.h.',L);
+  return mk('小綿羊 Mary Had a Little Lamb',120,L,16,'major',0,[{p1:A,p2:stab(['G4','G4','F4','G4'],L),tri:bass(['C3','C3','G2','C3'],L,16,'rf'),noise:dr},{p1:B,p2:stab(['G4','G4','F4','E4'],L),tri:bass(['C3','C3','G2','C3'],L,16,'rf'),noise:dr}],[0,1],{p2:{duty:.125,vol:.4}})}},
+ {g:'pd',name:'划船歌 Row, Row, Row Your Boat（輪唱版）',make(){const L=96;
+  const M=mel('C5:6 C5:6 | C5:4 D5:2 E5:6 | E5:4 D5:2 E5:4 F5:2 | G5:12 | C6:2 C6:2 C6:2 G5:2 G5:2 G5:2 | E5:2 E5:2 E5:2 C5:2 C5:2 C5:2 | G5:4 F5:2 E5:4 D5:2 | C5:12',L);
+  return mk('划船歌 Row Your Boat',104,L,12,'major',0,[{p1:M,p2:tr(cyc(M,24),-12),tri:pad(['C3','C3','C3','C3','C3','C3','G2','C3'],L,12),noise:drums('k.....s.....',L)}],[0,0],{p1:{duty:.5},p2:{duty:.25,vol:.45},noise:{vol:.5}})}},
+ {g:'pd',name:'洋基歌 Yankee Doodle（美國民謠）',make(){const L=64;
+  const A=mel('C5:2 C5:2 D5:2 E5:2 C5:2 E5:2 D5:2 G4:2 | C5:2 C5:2 D5:2 E5:2 C5:4 B4:4 | C5:2 C5:2 D5:2 E5:2 F5:2 E5:2 D5:2 C5:2 | B4:2 G4:2 A4:2 B4:2 C5:4 C5:4',L);
+  const B=mel('A4:3 B4:1 A4:2 G4:2 A4:2 B4:2 C5:4 | G4:3 A4:1 G4:2 F4:2 E4:4 G4:4 | A4:3 B4:1 A4:2 G4:2 A4:2 B4:2 C5:2 A4:2 | G4:2 C5:2 B4:2 D5:2 C5:4 C5:4',L),dr=drums('k.h.s.h.k.h.sss.',L);
+  return mk('洋基歌 Yankee Doodle',132,L,16,'major',0,[{p1:A,p2:stab(['E4','E4/D4','E4/F4','D4/E4'],L),tri:bass(['C3','C3/G2','C3/F2','G2/C3'],L,16,'rf'),noise:dr},{p1:B,p2:stab(['F4/E4','E4','F4/E4','D4/E4'],L),tri:bass(['F2/C3','C3','F2/C3','G2/C3'],L,16,'rf'),noise:dr}],[0,1],{p2:{duty:.125,vol:.4}})}},
+ {g:'pd',name:'平安夜 Silent Night（葛魯伯）',make(){const L=96;const ch={C:'C4,E4,G4',G:'B3,D4,G4',F:'A3,C4,F4'},R={C:'C3',G:'G2',F:'F2'};
+  const s=['G5:6 A5:2 G5:4 | E5:12 | G5:6 A5:2 G5:4 | E5:12 | D6:8 D6:4 | B5:12 | C6:8 C6:4 | G5:12','A5:8 A5:4 | C6:6 B5:2 A5:4 | G5:6 A5:2 G5:4 | E5:12 | A5:8 A5:4 | C6:6 B5:2 A5:4 | G5:6 A5:2 G5:4 | E5:12','D6:8 D6:4 | F6:6 D6:2 B5:4 | C6:12 | E6:12 | C6:6 G5:2 E5:4 | G5:6 F5:2 D5:4 | C5:24'];
+  const hs=['CCCCGGCC','FFCCFFCC','GGCCCGCC'];
+  return mk('平安夜 Silent Night',66,L,12,'major',0,s.map((x,i)=>({p1:mel(x,L),p2:arp([...hs[i]].map(c=>ch[c]),L,12),tri:pad([...hs[i]].map(c=>R[c]),L,12)})),[0,1,2],{p1:{duty:.5,vol:.75},p2:{duty:.25,vol:.28}})}},
+ {g:'pd',name:'聖誕鈴聲 Jingle Bells（皮爾龐特）',make(){const L=64;
+  const A=mel('E5:4 E5:4 E5:8 | E5:4 E5:4 E5:8 | E5:4 G5:4 C5:6 D5:2 | E5:16',L),B=mel('F5:4 F5:4 F5:6 F5:2 | F5:4 E5:4 E5:4 E5:2 E5:2 | E5:4 D5:4 D5:4 E5:4 | D5:8 G5:8',L),C=mel('F5:4 F5:4 F5:6 F5:2 | F5:4 E5:4 E5:4 E5:2 E5:2 | G5:4 G5:4 F5:4 D5:4 | C5:16',L),dr=drums('khhhshhhkhhhshhh',L);
+  return mk('聖誕鈴聲 Jingle Bells',150,L,16,'major',0,[{p1:A,p2:stab(['G4','G4','G4','G4'],L),tri:bass(['C3','C3','C3','C3'],L,16,'rf'),noise:dr},{p1:B,p2:stab(['A4','G4','F#4','B3'],L),tri:bass(['F2','C3','D3','G2'],L,16,'rf'),noise:dr},{p1:C,p2:stab(['A4','G4','B3','E4'],L),tri:bass(['F2','C3','G2','C3'],L,16,'rf'),noise:dr}],[0,1,0,2],{p2:{duty:.125,vol:.4},noise:{vol:.55}})}},
+ {g:'pd',name:'櫻花 Sakura Sakura（日本民謠）',make(){const L=64;
+  const s=['A4:4 A4:4 B4:8 | A4:4 A4:4 B4:8 | A4:4 B4:4 C5:4 B4:4 | A4:4 B4:2 A4:2 F4:8','E4:4 C4:4 E4:4 F4:4 | E4:4 E4:2 C4:2 B3:8 | A4:4 B4:4 C5:4 B4:4 | A4:4 B4:2 A4:2 F4:8','E4:4 C4:4 E4:4 F4:4 | E4:4 E4:2 C4:2 B3:8 | A4:4 A4:4 B4:8 | A4:4 A4:4 B4:8','E4:4 F4:4 B4:2 A4:2 F4:4 | E4:16 | E4:4 F4:4 B4:2 A4:2 F4:4 | E4:16'];
+  return mk('櫻花 Sakura Sakura',84,L,16,'chromatic',9,s.map(x=>{const m=tr(mel(x,L),12);return{p1:m,p2:delay(m,2),tri:pad(['A2/E2','A2/E2','A2/E2','A2/E2'],L)}}),[0,1,2,3],{p1:{duty:.125},p2:{duty:.125,vol:.25},tri:{vol:.6}})}},
+ {g:'pd',name:'弦樂小夜曲 Eine kleine Nachtmusik（莫札特）',make(){const L=64;
+  const A=mel('G5:4 r:2 D5:2 G5:4 r:2 D5:2 | G5:2 D5:2 G5:2 B5:2 D6:8 | C6:4 r:2 A5:2 C6:4 r:2 A5:2 | C6:2 A5:2 F#5:2 A5:2 D5:8',L);
+  return mk('小夜曲 Eine kleine Nachtmusik',120,L,16,'major',7,[{p1:A,p2:tr(A,-12),tri:tr(A,-24)},{p1:A,p2:tr(A,-12),tri:bass(['G2','G2','D2','D2'],L),noise:drums('k.h.s.h.',L)}],[0,1],{p2:{vol:.45}})}},
+ {g:'pd',name:'送葬進行曲 Funeral March（蕭邦）',make(){const L=64;
+  const A=mel('C5:4 C5:3 C5:1 C5:8 | D#5:6 D5:2 D5:3 C5:1 C5:3 B4:1 | C5:4 C5:3 C5:1 C5:8 | C5:16',L);
+  return mk('送葬進行曲 Funeral March',60,L,16,'chromatic',0,[{p1:A,p2:pad(['D#4','G4/D#4','D#4','D#4'],L),tri:bass(['C2','G1/C2','C2','G1/C2'],L,16,'q'),noise:drums('k.......k.......',L)}],[0,0],{p1:{duty:.5},p2:{duty:.25,vol:.3},noise:{vol:.5}})}},
+ {g:'pd',name:'念故鄉 Going Home（德弗札克《新世界》）',make(){const L=64;
+  const A=mel('E5:6 G5:2 G5:8 | E5:6 D5:2 C5:8 | D5:4 E5:4 G5:4 E5:4 | D5:16',L),B=mel('E5:6 G5:2 G5:8 | E5:6 D5:2 C5:8 | D5:4 E5:4 D5:4 C5:4 | C5:16',L);
+  return mk('念故鄉 Going Home',66,L,16,'major',0,[{p1:A,p2:pad(['C4','A3/G3','B3/C4','B3'],L),tri:pad(['C3','A2/C3','G2/C3','G2'],L)},{p1:B,p2:pad(['C4','A3/G3','B3','C4'],L),tri:pad(['C3','A2/C3','G2','C3'],L)}],[0,1],{p1:{duty:.5,vol:.75},p2:{duty:.25,vol:.35}})}},
+ {g:'or',name:'森林小徑 Forest Trail（原創）',make(){const L=48;
+  const A=mel('B4:2 D5:2 G5:2 F#5:2 G5:2 A5:2 | B5:4 A5:2 G5:4 D5:2 | E5:2 G5:2 C6:2 B5:2 A5:2 G5:2 | A5:6 D5:6',L),B=mel('C6:4 B5:2 A5:4 G5:2 | B5:4 A5:2 G5:4 E5:2 | D5:2 E5:2 G5:2 A5:2 B5:2 A5:2 | G5:12',L),dr=drums('k.h.h.s.h.h.',L);
+  return mk('森林小徑 Forest Trail',110,L,12,'major',7,[{p1:A,p2:hits(['B3,D4','B3,D4','C4,E4','C4,F#4'],L,12,[2,4,8,10],2),tri:hits(['G2','G2','C3','D3'],L,12,[0,6],4),noise:dr},{p1:B,p2:hits(['C4,E4','B3,D4/G3,B3','C4,F#4','B3,D4'],L,12,[2,4,8,10],2),tri:hits(['C3','G2/E2','D3','G2'],L,12,[0,6],4),noise:dr}],[0,1],{p1:{duty:.5,vol:.7},p2:{duty:.25,vol:.35},noise:{vol:.5}})}},
+ {g:'or',name:'地下水道 Sewer Tunnels（原創）',make(){const L=64;
+  const A=mel('A3:2 r:2 E4:2 r:2 A4:2 G4:2 E4:2 r:2 | F4:2 r:2 C5:2 r:2 B4:2 A4:2 G#4:4 | A3:2 r:2 E4:2 r:2 A4:2 C5:2 B4:2 r:2 | A4:2 G4:2 F4:2 E4:2 D4:2 E4:2 r:4',L);
+  const B=mel('C5:2 r:2 C5:2 D5:2 E5:4 C5:4 | B4:2 r:2 B4:2 C5:2 D5:4 B4:4 | A4:2 r:2 A4:2 B4:2 C5:2 B4:2 A4:2 G#4:2 | A4:8 r:8',L),dr=drums('k.h.k.s.k.h.k.s.',L);
+  return mk('地下水道 Sewer Tunnels',126,L,16,'chromatic',9,[{p1:A,tri:bass(['A2','F2','A2','D2/E2'],L),noise:dr},{p1:B,p2:delay(B,2),tri:bass(['A2','G2','F2/E2','A2'],L),noise:dr}],[0,0,1,0],{p1:{duty:.25},p2:{duty:.125,vol:.25},noise:{vol:.6}})}},
+ {g:'or',name:'火山熔岩 Lava Core（原創）',make(){const L=64;
+  const A=mel('C5:2 C5:2 D#5:2 C5:2 F5:2 C5:2 F#5:2 G5:2 | G5:4 D#5:4 F5:4 D5:4 | C5:2 C5:2 D#5:2 C5:2 F5:2 C5:2 G#5:2 G5:2 | F5:4 D#5:4 D5:4 B4:4',L);
+  const B=mel('G#5:8 G5:4 F5:4 | G5:8 D#5:4 C5:4 | F5:4 G5:4 G#5:4 A#5:4 | B5:8 D6:8',L),dr=drums('x.k.o.k.x.k.o.hh',L);
+  return mk('火山熔岩 Lava Core',140,L,16,'chromatic',0,[{p1:A,p2:arp(['C4,G4','C4,G4','C4,G4','G3,D4'],L,16,1),tri:bass(['C2','C2','C2','G1'],L),noise:dr},{p1:B,p2:arp(['G#3,D#4','C4,G4','F3,C4','G3,D4'],L,16,1),tri:bass(['G#1','C2','F1','G1'],L),noise:dr}],[0,0,1,0],{p2:{duty:.5,vol:.22}})}},
+ {g:'or',name:'雲端浮島 Cloud Isles（原創）',make(){const L=64;
+  const A=mel('C6:4 A5:4 F5:4 A5:4 | G5:6 F5:2 E5:4 C5:4 | D5:4 F5:4 A#5:4 A5:4 | G5:16',L),B=mel('A5:4 C6:4 D6:4 C6:4 | A#5:6 A5:2 G5:4 F5:4 | E5:4 G5:4 C6:4 E5:4 | F5:16',L),dr=drums('k.......h.......',L);
+  return mk('雲端浮島 Cloud Isles',100,L,16,'major',5,[{p1:A,p2:arp(['F4,A4,C5','C4,E4,G4','A#3,D4,F4','C4,E4,G4'],L),tri:pad(['F2','C3','A#2','C3'],L),noise:dr},{p1:B,p2:arp(['F4,A4,C5','A#3,D4,F4/G3,A#3,D4','C4,E4,G4','F4,A4,C5'],L),tri:pad(['F2','A#2/G2','C3','F2'],L),noise:dr}],[0,1],{p1:{duty:.5,vol:.75},p2:{duty:.125,vol:.3},noise:{vol:.4}})}},
+ {g:'or',name:'忍者潛行 Shadow Ninja（原創）',make(){const L=64;
+  const A=mel('E5:2 r:2 E5:1 G5:1 A5:2 r:2 B5:2 A5:2 G5:2 | E5:2 r:2 D5:2 E5:2 r:4 B4:4 | E5:2 r:2 E5:1 G5:1 A5:2 r:2 D6:2 B5:2 A5:2 | B5:8 r:4 E6:4',L);
+  const B=mel('D6:2 B5:2 A5:2 G5:2 A5:4 E5:4 | G5:2 E5:2 D5:2 B4:2 D5:4 E5:4 | A5:2 G5:2 E5:2 D5:2 E5:2 G5:2 A5:2 B5:2 | E5:16',L),dr=drums('k..k..s.k..k.ks.',L);
+  return mk('忍者潛行 Shadow Ninja',150,L,16,'mpenta',4,[{p1:A,p2:delay(A,2),tri:bass(['E2','E2','E2','E2'],L),noise:dr},{p1:B,p2:delay(B,2),tri:bass(['D2','G2','A2','E2'],L),noise:dr}],[0,1],{p1:{duty:.125},p2:{duty:.125,vol:.22}})}},
+ {g:'or',name:'海盜船 Pirate Voyage（原創）',make(){const L=48;
+  const A=mel('D5:2 F5:2 A5:2 D6:4 A5:2 | A#5:2 A5:2 G5:2 A5:6 | G5:2 F5:2 E5:2 F5:4 D5:2 | E5:2 C#5:2 A4:2 D5:6',L),B=mel('F5:2 A5:2 C6:2 F6:4 C6:2 | D6:2 C6:2 A#5:2 A5:6 | A#5:2 A5:2 G5:2 F5:4 E5:2 | D5:12',L),dr=drums('k.hsh.k.hsh.',L);
+  return mk('海盜船 Pirate Voyage',120,L,12,'chromatic',2,[{p1:A,p2:hits(['F4,A4','D4,F4/C#4,E4','D4,G4/D4,F4','C#4,E4/D4,F4'],L,12,[2,4,8,10],2),tri:hits(['D3','A#2/A2','G2/D3','A2/D3'],L,12,[0,6],4),noise:dr},{p1:B,p2:hits(['A4,C5','D4,F4/C4,F4','D4,G4/C#4,E4','D4,F4'],L,12,[2,4,8,10],2),tri:hits(['F2','A#2/F2','G2/A2','D3'],L,12,[0,6],4),noise:dr}],[0,1],{p2:{duty:.25,vol:.35}})}},
+ {g:'or',name:'夜晚城鎮 Night Town（原創・爵士風）',make(){const L=64;
+  const A=mel('A5:3 G5:1 F5:3 E5:1 D5:4 F5:4 | E5:3 D5:1 C5:4 A4:8 | D5:3 E5:1 F5:3 A5:1 C6:4 A5:4 | G#5:4 A5:4 G5:8',L);
+  const B=mel('C6:3 A#5:1 A5:3 G5:1 F5:4 D5:4 | E5:3 F5:1 G5:4 E5:8 | F5:3 G5:1 A5:3 C6:1 D6:4 C6:4 | A5:3 G5:1 F5:12',L),dr=drums('k..hs..hk..hs..h',L);
+  return mk('夜晚城鎮 Night Town',96,L,16,'chromatic',5,[{p1:A,p2:hits(['A3,E4','G3,C4','C4,F4','A#3,E4'],L,16,[4,12],3),tri:mel('F2:4 A2:4 C3:4 E3:4 | A2:4 C3:4 E3:4 G3:4 | D3:4 F3:4 A3:4 C3:4 | C3:4 E3:4 G3:4 A#2:4',L),noise:dr},{p1:B,p2:hits(['A#3,D4','G3,C4','C4,F4','A3,E4'],L,16,[4,12],3),tri:mel('G2:4 A#2:4 D3:4 F3:4 | C3:4 E3:4 G3:4 E3:4 | F2:4 A2:4 C3:4 D3:4 | F2:4 C3:4 F3:8',L),noise:dr}],[0,1],{p1:{duty:.5,vol:.7},p2:{duty:.25,vol:.35},noise:{vol:.45}})}},
+ {g:'or',name:'解謎房間 Puzzle Room（原創）',make(){const L=64;
+  const A=mel('C5:2 E5:2 G5:2 E5:2 F#5:4 D5:4 | C5:2 E5:2 G5:2 B5:2 A#5:8 | A5:2 F5:2 D5:2 F5:2 E5:4 C5:4 | D5:2 F#5:2 G#5:2 A#5:2 C6:8',L);
+  const B=mel('C6:4 A#5:4 G#5:4 F#5:4 | E5:4 D5:4 C5:8 | E5:2 G5:2 C6:2 G5:2 E5:2 G5:2 C6:2 E6:2 | D6:4 B5:4 C6:8',L),dr=drums('h...h...h...h...',L);
+  return mk('解謎房間 Puzzle Room',112,L,16,'chromatic',0,[{p1:A,p2:hits(['G4,C5','G4,C5','F4,A4','F#4,A#4'],L,16,[0,4,8,12],1),tri:pad(['C3','C3','D3','D3'],L),noise:dr},{p1:B,p2:hits(['G#4,C5','E4,G4','E4,G4','F4,G4'],L,16,[0,4,8,12],1),tri:pad(['G#2','C3','C3','G2/C3'],L),noise:dr}],[0,1],{p1:{duty:.25},p2:{duty:.125,vol:.4},noise:{vol:.5}})}},
+ {g:'or',name:'最終決戰 Final Showdown（原創）',make(){const L=64;
+  const A=mel('C#5:2 C#5:1 C#5:1 E5:2 C#5:2 G#5:4 F#5:2 E5:2 | D#5:2 D#5:1 D#5:1 F#5:2 D#5:2 A5:4 G#5:2 F#5:2 | E5:2 G#5:2 C#6:2 B5:2 A5:2 G#5:2 F#5:2 A5:2 | G#5:8 C5:4 D#5:4',L);
+  const B=mel('A5:4 G#5:4 F#5:4 E5:4 | F#5:4 E5:4 D#5:4 C#5:4 | D5:2 F#5:2 A5:4 C#6:2 B5:2 A5:4 | G#5:8 G#6:8',L),dr=drums('x.hko.hkx.hkoooo',L);
+  return mk('最終決戰 Final Showdown',182,L,16,'chromatic',1,[{p1:A,p2:arp(['C#4,E4,G#4','D#4,F#4,A4','A3,C#4,E4/F#3,A3,C#4','G#3,C4,D#4'],L,16,1),tri:bass(['C#2','D#2','A1/F#1','G#1'],L),noise:dr},{p1:B,p2:arp(['F#3,A3,C#4','F#3,A3,C#4/C#4,E4,G#4','D4,F#4,A4','G#3,C4,D#4'],L,16,1),tri:bass(['F#1','F#1/C#2','D2','G#1'],L),noise:dr}],[0,0,1,0],{p2:{duty:.25,vol:.22}})}},
+ {g:'or',name:'遊戲結束 Game Over（原創）',make(){const L=32;
+  return mk('遊戲結束 Game Over',90,L,16,'chromatic',0,[{p1:mel('G5:2 F#5:2 F5:2 E5:2 D#5:4 D5:4 | C5:4 G4:4 C5:8',L),p2:mel('D#5:2 D5:2 C#5:2 C5:2 B4:4 A#4:4 | G#4:4 F4:4 D#4:8',L),tri:mel('C3:8 G#2:8 | G2:8 C2:8',L),noise:drums('................k...k...s.......',L)}],[0],{p1:{duty:.5},p2:{duty:.25,vol:.4}})}}
+];
+
+/* ---------- 常數 ---------- */
+const TR=[{id:'p1',zh:'方波一',en:'PULSE 1',c:'#ff5d73',role:'主旋律'},{id:'p2',zh:'方波二',en:'PULSE 2',c:'#ffb43b',role:'和聲'},{id:'tri',zh:'三角波',en:'TRIANGLE',c:'#45c8ff',role:'低音'},{id:'noise',zh:'雜訊鼓',en:'NOISE',c:'#8fe36a',role:'鼓組'}];
+const TC=Object.fromEntries(TR.map(t=>[t.id,t]));
+const PITCHED=['p1','p2','tri'];
+const SCALES={chromatic:['半音階','CHROMATIC',[0,1,2,3,4,5,6,7,8,9,10,11]],major:['大調','MAJOR',[0,2,4,5,7,9,11]],minor:['自然小調','MINOR',[0,2,3,5,7,8,10]],harm:['和聲小調','HARM MINOR',[0,2,3,5,7,8,11]],penta:['五聲音階','PENTATONIC',[0,2,4,7,9]],mpenta:['小調五聲','MINOR PENTA',[0,3,5,7,10]],blues:['藍調','BLUES',[0,3,5,6,7,10]]};
+const LENS=[[1,'16分音符','1/16'],[2,'8分音符','1/8'],[3,'附點8分','3/16'],[4,'4分音符','1/4'],[6,'附點4分','3/8'],[8,'2分音符','1/2'],[12,'附點2分','3/4'],[16,'全音符','1/1']];
+const STEPS=[16,24,32,48,64,96];
+const BARS=[[16,'4/4'],[12,'3/4、6/8'],[6,'3/8']];
+const DRUMS=[['k','踢鼓','KICK'],['s','小鼓','SNARE'],['h','鈸','HI-HAT']];
+const ARPS={'':['無','OFF',[0]],maj:['大三和弦','MAJ',[0,4,7]],min:['小三和弦','MIN',[0,3,7]],oct:['八度','OCT',[0,12]],pow:['五度','POWER',[0,7,12]],sus:['掛留四','SUS4',[0,5,7]]};
+const DUTIES=[[.125,'12.5% 細尖'],[.25,'25% 經典'],[.5,'50% 圓厚']];
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- 資料整理 ---------- */
+function fixMono(a){for(let i=0;i<a.length;i++){const n=a[i];if(!n)continue;if(i+n.l>a.length)n.l=a.length-i;for(let j=i+1;j<i+n.l;j++)if(a[j]){n.l=j-i;break}}return a}
+function norm(o){
+  o=o&&typeof o==='object'?o:{};
+  const steps=STEPS.includes(+o.steps)?+o.steps:32;
+  const d=defSet();
+  for(const k in d){const x=o.set&&o.set[k];if(!x)continue;if(d[k].duty!=null&&[.125,.25,.5].includes(+x.duty))d[k].duty=+x.duty;if(Number.isFinite(+x.vol))d[k].vol=clamp(+x.vol,0,1);d[k].mute=!!x.mute;d[k].solo=!!x.solo;if(d[k].fx&&x.fx){const f=x.fx;d[k].fx={vib:clamp(+f.vib||0,0,1),arp:ARPS[f.arp]?f.arp:'',slide:!!f.slide}}}
+  const s={name:String(o.name||'未命名').slice(0,40),bpm:clamp(Math.round(+o.bpm)||120,40,300),steps,bar:[16,12,6].includes(+o.bar)?+o.bar:16,scale:SCALES[o.scale]?o.scale:'major',root:clamp(Math.round(+o.root)||0,0,11),patterns:[],order:[],set:d};
+  (Array.isArray(o.patterns)?o.patterns:[]).slice(0,26).forEach((p,i)=>{const t={};const pt=(p&&p.tracks)||{};
+    PITCHED.forEach(id=>{const src=Array.isArray(pt[id])?pt[id]:[];const a=E(steps);for(let j=0;j<steps;j++){const n=src[j];if(n&&Number.isFinite(+n.m)&&+n.m>=24&&+n.m<=108)a[j]={m:Math.round(+n.m),l:clamp(Math.round(+n.l)||1,1,steps-j)}}t[id]=fixMono(a)});
+    const ns=Array.isArray(pt.noise)?pt.noise:[];t.noise=Array.from({length:steps},(_,j)=>[...new Set(String(ns[j]||'').replace(/[^ksh]/g,''))].join(''));
+    s.patterns.push({name:String((p&&p.name)||letter(i)).slice(0,6),tracks:t})});
+  if(!s.patterns.length)s.patterns.push(blankPat(steps,'A'));
+  s.order=(Array.isArray(o.order)?o.order:[]).map(x=>Math.round(+x)).filter(x=>x>=0&&x<s.patterns.length);
+  if(!s.order.length)s.order=[0];
+  return s}
+
+/* ---------- 狀態 ---------- */
+let S=null;
+const cur={tr:'p1',pat:0,len:2,osel:-1,view:{},mode:'pattern',lib:'p:0'};
+let hist=[],fut=[];
+const snap=()=>JSON.stringify(S);
+function pushHist(){hist.push(JSON.stringify({s:S,lib:cur.lib}));if(hist.length>120)hist.shift();fut=[]}
+function restore(j){const o=JSON.parse(j);S=o.s;cur.lib=o.lib;afterLoad(false)}
+function undo(){if(!hist.length)return toast('沒有可以復原的動作');fut.push(JSON.stringify({s:S,lib:cur.lib}));restore(hist.pop())}
+function redo(){if(!fut.length)return toast('沒有可以重做的動作');hist.push(JSON.stringify({s:S,lib:cur.lib}));restore(fut.pop())}
+let saveT=0;
+function changed(){clearTimeout(saveT);saveT=setTimeout(()=>LS.set('chiptune-studio:cur',{song:S,lib:cur.lib}),400)}
+function afterLoad(resetView=true){if(resetView)cur.view={};cur.pat=clamp(cur.pat,0,S.patterns.length-1);if(cur.osel>=S.order.length)cur.osel=-1;renderAll();changed()}
+
+/* ---------- 音訊引擎 ---------- */
+let AC=null,master=null;
+const vol0=()=>+$('#mvol').value;
+function ensureAC(){if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=vol0()*.9;master.connect(AC.destination)}if(AC.state==='suspended')AC.resume();return AC}
+const WC=new WeakMap();
+function lfsr(ac,hold,short){const len=ac.sampleRate;const b=ac.createBuffer(1,len,ac.sampleRate);const d=b.getChannelData(0);let r=1,c=0,out=.8;for(let i=0;i<len;i++){if(c--<=0){c=hold-1;const bit=(r^(r>>(short?6:1)))&1;r=(r>>1)|(bit<<14);out=(r&1)?.8:-.8}d[i]=out}return b}
+function waves(ac){let w=WC.get(ac);if(w)return w;w={pulse:{}};const N=64;
+  for(const[dty]of DUTIES){const re=new Float32Array(N),im=new Float32Array(N);for(let n=1;n<N;n++){re[n]=Math.sin(2*Math.PI*n*dty)/(Math.PI*n);im[n]=(1-Math.cos(2*Math.PI*n*dty))/(Math.PI*n)}w.pulse[String(dty)]=ac.createPeriodicWave(re,im)}
+  const OS=16,M=32*OS,x=new Float32Array(M);for(let i=0;i<M;i++){const k=Math.floor(i/OS);x[i]=(k<16?15-k:k-16)/7.5-1}
+  const re=new Float32Array(N),im=new Float32Array(N);for(let n=1;n<N;n++){let a=0,b=0;for(let i=0;i<M;i++){const ph=2*Math.PI*n*i/M;a+=x[i]*Math.cos(ph);b+=x[i]*Math.sin(ph)}re[n]=2*a/M;im[n]=2*b/M}
+  w.tri=ac.createPeriodicWave(re,im);w.nHi=lfsr(ac,1,false);w.nMid=lfsr(ac,3,false);w.nLow=lfsr(ac,14,false);WC.set(ac,w);return w}
+function voice(ac,dest,id,m,t,dur,st,prev){const W=waves(ac);const o=ac.createOscillator();o.setPeriodicWave(id==='tri'?W.tri:(W.pulse[String(st.duty)]||W.pulse['0.25']));
+  const fx=st.fx||{},f=mm=>440*2**((mm-69)/12),end=t+Math.max(dur,.03),ar=(ARPS[fx.arp]||ARPS[''])[2];
+  if(ar.length>1){for(let tt=t,k=0;tt<end&&k<400;tt+=.02,k++)o.frequency.setValueAtTime(f(m+ar[k%ar.length]),tt)}
+  else if(fx.slide&&prev!=null&&prev!==m){o.frequency.setValueAtTime(f(prev),t);o.frequency.exponentialRampToValueAtTime(f(m),t+Math.min(.09,(end-t)*.6))}
+  else o.frequency.setValueAtTime(f(m),t);
+  if(fx.vib>0){const l=ac.createOscillator();l.frequency.value=5.5;const lg=ac.createGain();lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(fx.vib*45,t+Math.min(.18,end-t));l.connect(lg);lg.connect(o.detune);l.start(t);l.stop(end+.12)}
+  const g=ac.createGain();const v=(id==='tri'?.42:.2)*st.vol;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);if(id!=='tri')g.gain.setTargetAtTime(v*.72,t+.03,.25);g.gain.setTargetAtTime(0,end,.015);
+  o.connect(g);g.connect(dest);o.start(t);o.stop(end+.12);return{o,g}}
+function noiseHit(ac,dest,buf,t,v,tau){const s=ac.createBufferSource();s.buffer=buf;const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.setTargetAtTime(0,t+.005,tau);s.connect(g);g.connect(dest);s.start(t,Math.random()*.5);s.stop(t+tau*8+.03)}
+function tone(ac,dest,f0,f1,t,len,v){const W=waves(ac);const o=ac.createOscillator();o.setPeriodicWave(W.tri);o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);const g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+len+.04);o.connect(g);g.connect(dest);o.start(t);o.stop(t+len+.06)}
+function drum(ac,dest,d,t,vol){const W=waves(ac);
+  if(d==='k'){tone(ac,dest,190,42,t,.13,.6*vol);noiseHit(ac,dest,W.nLow,t,.16*vol,.02)}
+  else if(d==='s'){noiseHit(ac,dest,W.nMid,t,.3*vol,.06);tone(ac,dest,260,150,t,.06,.2*vol)}
+  else if(d==='h')noiseHit(ac,dest,W.nHi,t,.15*vol,.018)}
+function schedStep(ac,dest,pat,step,t,mem){const st=S.set;const anySolo=Object.values(st).some(x=>x.solo);const on=id=>anySolo?st[id].solo:!st[id].mute;const sd=60/S.bpm/4;
+  PITCHED.forEach(id=>{const n=pat.tracks[id][step];if(n&&on(id)){voice(ac,dest,id,n.m,t,n.l*sd-.01,st[id],mem?mem[id]:null);if(mem)mem[id]=n.m}});
+  const dn=pat.tracks.noise[step];if(dn&&on('noise'))for(const ch of dn)drum(ac,dest,ch,t,st.noise.vol)}
+function preview(id,m){ensureAC();const t=AC.currentTime+.01;if(id==='noise')drum(AC,master,m,t,S.set.noise.vol);else voice(AC,master,id,m,t,.2,S.set[id])}
+
+/* ---------- 播放排程 ---------- */
+const P={on:false,oi:0,pat:0,step:0,t:0,q:[],timer:0};
+let ph=null;
+function tick(){const sd=60/S.bpm/4;while(P.t<AC.currentTime+.12){const pat=S.patterns[P.pat];if(pat)schedStep(AC,master,pat,P.step,P.t,P.mem);P.q.push({t:P.t,pat:P.pat,step:P.step,oi:P.oi});
+  P.t+=sd;P.step++;if(P.step>=S.steps){P.step=0;if(cur.mode==='song'){P.oi=(P.oi+1)%S.order.length;P.pat=S.order[P.oi]}}
+  if(cur.mode==='pattern')P.pat=cur.pat;if(P.pat>=S.patterns.length)P.pat=0}}
+function start(){ensureAC();P.on=true;P.step=0;P.q=[];P.mem={};if(cur.mode==='song'){P.oi=cur.osel>=0?cur.osel:0;P.pat=S.order[P.oi]}else P.pat=cur.pat;P.t=AC.currentTime+.06;tick();P.timer=setInterval(tick,25);$('#play').classList.add('on');$('#play').innerHTML='■ 停止<span class="en">STOP</span>';requestAnimationFrame(frame)}
+function stop(){P.on=false;clearInterval(P.timer);P.q=[];ph=null;$('#play').classList.remove('on');$('#play').innerHTML='▶ 播放<span class="en">PLAY</span>';drawGrid();renderOrder()}
+function frame(){if(!P.on)return;let ch=false;while(P.q.length&&P.q[0].t<=AC.currentTime){ph=P.q.shift();ch=true}
+  if(ch&&ph){if(cur.mode==='song'&&ph.pat!==cur.pat&&S.patterns[ph.pat]){cur.pat=ph.pat;renderPats();layout()}else drawGrid();
+    if(cur.mode==='song')markOrder(ph.oi);
+    const hs=$('#hs'),x=ph.step*CW;if(x<hs.scrollLeft||x>hs.scrollLeft+hs.clientWidth-CW)hs.scrollLeft=Math.max(0,x-CW*2)}
+  requestAnimationFrame(frame)}
+
+/* ---------- 格子 ---------- */
+const CW=26,RH=18,NRH=36;
+const gc=$('#grid'),lc=$('#labels');let gx,lx,rows=[],rowMap=new Map();
+const rh=()=>cur.tr==='noise'?NRH:RH;
+function usedSet(id){const u=new Set();S.patterns.forEach(p=>p.tracks[id].forEach(n=>n&&u.add(n.m)));return u}
+function autoView(id){let mn=Infinity,mx=-Infinity;S.patterns.forEach(p=>p.tracks[id].forEach(n=>{if(n){mn=Math.min(mn,n.m);mx=Math.max(mx,n.m)}}));
+  const lo=mn===Infinity?(id==='tri'?36:60):Math.floor(mn/12)*12;let hi=Math.max(lo+24,mx);hi=Math.min(hi,lo+48);return cur.view[id]={lo,hi}}
+function calcRows(){rowMap=new Map();if(cur.tr==='noise'){rows=DRUMS.map(d=>({d:d[0],zh:d[1],en:d[2]}));return}
+  const v=cur.view[cur.tr]||autoView(cur.tr);const used=usedSet(cur.tr);const sc=SCALES[S.scale][2];rows=[];
+  for(let m=v.hi;m>=v.lo;m--)if(sc.includes(((m-S.root)%12+12)%12)||used.has(m)){rowMap.set(m,rows.length);rows.push({m})}}
+function sizeC(c,w,h){const r=window.devicePixelRatio||1;c.width=Math.round(w*r);c.height=Math.round(h*r);c.style.width=w+'px';c.style.height=h+'px';const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);return x}
+function layout(){calcRows();const H=rows.length*rh();gx=sizeC(gc,S.steps*CW,H);lx=sizeC(lc,cur.tr==='noise'?92:58,H);drawLabels();drawGrid();renderHint()}
+function drawLabels(){const x=lx,h=rh(),W=parseFloat(lc.style.width);x.clearRect(0,0,W,rows.length*h);x.textBaseline='middle';
+  rows.forEach((r,i)=>{const y=i*h;if(r.d){x.fillStyle=i%2?'#2b2833':'#322e3b';x.fillRect(0,y,W,h);x.fillStyle=TC.noise.c;x.font='bold 13px "Microsoft JhengHei",sans-serif';x.fillText(r.zh,8,y+h/2-6);x.fillStyle='#a9a2b6';x.font='7px "Press Start 2P",monospace';x.fillText(r.en,8,y+h/2+9);return}
+    const blk=isBlack(r.m);x.fillStyle=blk?'#2a2730':'#e9e3d6';x.fillRect(0,y,W,h-1);x.fillStyle=blk?'#d6cfe0':'#2a2524';x.font=(r.m%12===0?'bold ':'')+'11px system-ui,sans-serif';x.fillText(nm(r.m),8,y+h/2+1)});
+  x.fillStyle='#000';x.fillRect(W-2,0,2,rows.length*h)}
+function noteAt(a,s){for(let i=s;i>=0&&i>s-17;i--)if(a[i])return i+a[i].l>s?{i,n:a[i]}:null;return null}
+function drawGrid(){if(!gx)return;const x=gx,h=rh(),W=S.steps*CW,H=rows.length*h,pat=S.patterns[cur.pat];if(!pat)return;
+  rows.forEach((r,i)=>{x.fillStyle=r.m!=null&&isBlack(r.m)?'#1a1820':'#22202b';x.fillRect(0,i*h,W,h)});
+  for(let s=0;s<S.steps;s++)if(Math.floor(s/4)%2){x.fillStyle='rgba(255,255,255,.03)';x.fillRect(s*CW,0,CW,H)}
+  for(let i=1;i<rows.length;i++){x.fillStyle=rows[i].m!=null&&rows[i].m%12===11?'#3c3848':'#191720';x.fillRect(0,i*h,W,1)}
+  for(let s=0;s<=S.steps;s++){x.fillStyle=s%S.bar===0?'#6a6480':s%4===0?'#3a3746':'#26242e';x.fillRect(s*CW-(s%S.bar===0?1:0),0,s%S.bar===0?2:1,H)}
+  if(ph&&ph.pat===cur.pat){x.fillStyle='rgba(255,236,170,.16)';x.fillRect(ph.step*CW,0,CW,H)}
+  const tc=TC[cur.tr].c,act=n=>ph&&ph.pat===cur.pat&&ph.step>=n[0]&&ph.step<n[0]+n[1];
+  if(cur.tr!=='noise'){
+    PITCHED.filter(id=>id!==cur.tr).forEach(id=>{x.strokeStyle=TC[id].c;x.globalAlpha=.4;x.lineWidth=1.5;pat.tracks[id].forEach((n,s)=>{if(!n)return;const ri=rowMap.get(n.m);if(ri==null)return;x.strokeRect(s*CW+2.5,ri*h+2.5,n.l*CW-5,h-5)});x.globalAlpha=1});
+    pat.tracks[cur.tr].forEach((n,s)=>{if(!n)return;const ri=rowMap.get(n.m);if(ri==null)return;const X=s*CW+1,Y=ri*h+1,w=n.l*CW-2,hh=h-2;
+      x.fillStyle=tc;x.fillRect(X,Y,w,hh);x.fillStyle='rgba(255,255,255,.4)';x.fillRect(X,Y,w,2);x.fillStyle='rgba(0,0,0,.3)';x.fillRect(X,Y+hh-2,w,2);
+      if(act([s,n.l])){x.fillStyle='rgba(255,255,255,.45)';x.fillRect(X,Y,w,hh)}
+      if(w>=36){x.fillStyle='#1d1820';x.font='7px "Press Start 2P",monospace';x.textBaseline='middle';x.fillText(nm(n.m),X+4,Y+hh/2+1)}})}
+  else{rows.forEach((r,ri)=>pat.tracks.noise.forEach((v,s)=>{if(!v.includes(r.d))return;const X=s*CW+3,Y=ri*h+6,w=CW-6,hh=h-12;x.fillStyle=tc;x.fillRect(X,Y,w,hh);x.fillStyle='rgba(255,255,255,.4)';x.fillRect(X,Y,w,2);x.fillStyle='rgba(0,0,0,.3)';x.fillRect(X,Y+hh-2,w,2);if(act([s,1])){x.fillStyle='rgba(255,255,255,.5)';x.fillRect(X,Y,w,hh)}}))}
+  if(cur.rec&&!P.on){x.strokeStyle='#ffcf3d';x.lineWidth=2;x.strokeRect(cur.cursor*CW+1,1,CW-2,H-2)}}
+function cell(e){const r=gc.getBoundingClientRect();const s=Math.floor((e.clientX-r.left)/CW),ri=Math.floor((e.clientY-r.top)/rh());return s>=0&&s<S.steps&&ri>=0&&ri<rows.length?{s,r:ri}:null}
+function hit(c){const p=S.patterns[cur.pat];if(cur.tr==='noise')return p.tracks.noise[c.s].includes(rows[c.r].d);const na=noteAt(p.tracks[cur.tr],c.s);return!!(na&&na.n.m===rows[c.r].m)}
+function place(a,s,m,L){L=Math.min(L,a.length-s);for(let i=Math.max(0,s-16);i<s;i++)if(a[i]&&i+a[i].l>s)a[i].l=s-i;for(let i=s;i<s+L;i++)a[i]=null;a[s]={m,l:L}}
+let drag=null;
+function apply(c){const key=c.s+','+c.r;if(drag.last===key)return;drag.last=key;const p=S.patterns[cur.pat];
+  if(cur.tr==='noise'){const d=rows[c.r].d,v=p.tracks.noise[c.s];if(drag.erase)p.tracks.noise[c.s]=v.replace(d,'');else if(!v.includes(d)){p.tracks.noise[c.s]=v+d;preview('noise',d)}}
+  else{const a=p.tracks[cur.tr],m=rows[c.r].m;if(drag.erase){const na=noteAt(a,c.s);if(na&&na.n.m===m)a[na.i]=null}
+    else{if(drag.ls!=null&&drag.lr===c.r&&c.s>=drag.ls&&c.s<drag.ls+cur.len)return;place(a,c.s,m,cur.len);drag.ls=c.s;drag.lr=c.r;preview(cur.tr,m)}}
+  drawGrid()}
+gc.addEventListener('pointerdown',e=>{const c=cell(e);if(!c)return;if(e.pointerType==='touch'){drag={touch:true,x:e.clientX,y:e.clientY,c};return}
+  e.preventDefault();gc.setPointerCapture(e.pointerId);pushHist();drag={erase:e.button===2||hit(c),last:null};apply(c)});
+gc.addEventListener('pointermove',e=>{if(!drag||drag.touch)return;const c=cell(e);if(c)apply(c)});
+gc.addEventListener('pointerup',e=>{if(drag&&drag.touch){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<10){const c=drag.c;pushHist();drag={erase:hit(c),last:null};apply(c)}}if(drag){drag=null;changed()}});
+gc.addEventListener('pointercancel',()=>{drag=null});
+gc.addEventListener('contextmenu',e=>e.preventDefault());
+lc.addEventListener('click',e=>{const r=lc.getBoundingClientRect();const ri=Math.floor((e.clientY-r.top)/rh());const row=rows[ri];if(!row)return;preview(cur.tr,row.d||row.m)});
+
+/* ---------- 介面 ---------- */
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let tT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2200)}
+function modal(title,body,acts,extra){$('#mTitle').textContent=title;$('#mBody').textContent=body||'';const ex=$('#mExtra');ex.innerHTML='';if(extra)ex.appendChild(extra);const a=$('#mActs');a.innerHTML='';
+  (acts||[{label:'關閉'}]).forEach(o=>{const b=document.createElement('button');b.textContent=o.label;if(o.primary)b.setAttribute('aria-pressed','true');b.onclick=()=>{if(!o.keep)closeModal();o.fn&&o.fn()};a.appendChild(b)});
+  $('#modal').classList.add('on');setTimeout(()=>{const b=a.lastElementChild;b&&b.focus()},30)}
+function closeModal(){$('#modal').classList.remove('on')}
+function renderTop(){$('#bpm').value=S.bpm;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===cur.mode)));$('#sname').value=S.name}
+function savedSongs(){return LS.get('chiptune-studio:saved')||{}}
+function renderLib(){const sv=savedSongs();const pd=PRESETS.map((p,i)=>[p,i]).filter(x=>x[0].g==='pd'),or=PRESETS.map((p,i)=>[p,i]).filter(x=>x[0].g==='or');
+  const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+  $('#lib').innerHTML=`<optgroup label="經典名曲 8-bit 改編（公有領域）">${pd.map(([p,i])=>opt('p:'+i,p.name)).join('')}</optgroup><optgroup label="原創遊戲風">${or.map(([p,i])=>opt('p:'+i,p.name)).join('')}</optgroup>`+
+    (Object.keys(sv).length?`<optgroup label="我的作品">${Object.keys(sv).map(k=>opt('u:'+k,k)).join('')}</optgroup>`:'')+(cur.lib==='new'?opt('new','（新曲）'):'');
+  $('#lib').value=cur.lib;if($('#lib').value!==cur.lib){$('#lib').insertAdjacentHTML('beforeend',opt(cur.lib,'（目前編輯中）'));$('#lib').value=cur.lib}
+  $('#bDel').disabled=!cur.lib.startsWith('u:')}
+function renderTracks(){$('#tracks').innerHTML=TR.map(t=>{const st=S.set[t.id];return`<div class="card${cur.tr===t.id?' sel':''}" style="--c:${t.c}">
+  <button class="name" data-sel="${t.id}" aria-pressed="${cur.tr===t.id}"><i></i>${t.zh}<span class="en">${t.en}</span><small style="margin-left:auto;font-weight:400;color:var(--mute)">${t.role}</small></button>
+  <div class="row">${st.duty!=null?`<select title="佔空比 Duty" data-duty="${t.id}" aria-label="${t.zh}佔空比">${DUTIES.map(([d,l])=>`<option value="${d}"${d===st.duty?' selected':''}>${l}</option>`).join('')}</select>`:`<span class="small" style="flex:1">${t.id==='tri'?'固定波形，適合低音':'踢鼓、小鼓、鈸'}</span>`}
+  <button class="ms" data-mute="${t.id}" aria-pressed="${st.mute}" title="靜音 Mute">M</button><button class="ms" data-solo="${t.id}" aria-pressed="${st.solo}" title="獨奏 Solo">S</button></div>
+  <label>音量<input type="range" min="0" max="1" step="0.01" value="${st.vol}" data-vol="${t.id}" aria-label="${t.zh}音量"></label>${fxHtml(t,st)}</div>`}).join('')}
+function renderTools(){$('#scale').innerHTML=Object.entries(SCALES).map(([k,v])=>`<option value="${k}">${v[0]} ${v[1]}</option>`).join('');$('#scale').value=S.scale;
+  $('#root').innerHTML=NN.map((n,i)=>`<option value="${i}">${n}</option>`).join('');$('#root').value=S.root;
+  $('#len').innerHTML=LENS.map(([v,z,e])=>`<option value="${v}">${z} ${e}（${v}格）</option>`).join('');$('#len').value=cur.len;
+  $('#steps').innerHTML=STEPS.map(v=>`<option value="${v}">${v} 格</option>`).join('');$('#steps').value=S.steps;
+  $('#barsel').innerHTML=BARS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('#barsel').value=S.bar;
+  const p=cur.tr==='noise';['#octUp','#octDn','#scale','#root','#len'].forEach(s=>$(s).disabled=p)}
+function renderPats(){$('#pats').innerHTML=S.patterns.map((p,i)=>`<button class="chip" data-pat="${i}" aria-pressed="${i===cur.pat}">${esc(p.name)}</button>`).join('');renderOrder()}
+function renderOrder(){$('#order').innerHTML=S.order.map((pi,i)=>`<span class="ochip" data-oi="${i}"><button class="chip" data-osel="${i}" aria-pressed="${i===cur.osel}" title="第 ${i+1} 段">${esc(S.patterns[pi]?S.patterns[pi].name:'?')}</button><button class="x" data-odel="${i}" aria-label="移除第 ${i+1} 段">×</button></span>`).join('')||'<span class="small">還沒有排入樂段</span>'}
+function markOrder(oi){document.querySelectorAll('.ochip').forEach(el=>el.classList.toggle('now',+el.dataset.oi===oi))}
+function renderHint(){const t=TC[cur.tr];const h=$('#hint');h.style.setProperty('--tc',t.c);
+  h.innerHTML=`<span>正在編輯 <b>${t.zh} ${t.en}</b> · 樂段 <b>${esc(S.patterns[cur.pat].name)}</b></span><span>${cur.tr==='noise'?'點格子放鼓聲，可同時疊踢鼓和鈸':'點空格放音符、點音符刪除，按住拖曳連續畫'}</span>`+kbHint()}
+function renderAll(){renderTop();renderLib();renderTracks();renderTools();renderPats();layout()}
+
+/* ---------- 事件 ---------- */
+$('#play').onclick=()=>P.on?stop():start();
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{cur.mode=b.dataset.mode;renderTop();if(P.on){stop();start()}});
+$('#bpm').onchange=e=>{pushHist();S.bpm=clamp(Math.round(+e.target.value)||120,40,300);e.target.value=S.bpm;changed()};
+$('#mvol').oninput=e=>{if(master)master.gain.value=+e.target.value*.9};
+$('#sname').onchange=e=>{S.name=e.target.value.trim()||'未命名';changed()};
+$('#lib').onchange=e=>{const v=e.target.value;let s=null;if(v.startsWith('p:'))s=PRESETS[+v.slice(2)].make();else if(v.startsWith('u:'))s=savedSongs()[v.slice(2)];if(!s)return;if(P.on)stop();pushHist();S=norm(s);cur.lib=v;cur.pat=0;cur.osel=-1;afterLoad();toast('已載入：'+S.name)};
+$('#bSave').onclick=()=>{const n=($('#sname').value.trim()||S.name||'未命名').slice(0,40);S.name=n;const sv=savedSongs();const doSave=()=>{sv[n]=JSON.parse(snap());LS.set('chiptune-studio:saved',sv);cur.lib='u:'+n;renderLib();changed();toast('已儲存到「我的作品」：'+n)};
+  if(sv[n]&&cur.lib!=='u:'+n)modal('覆蓋同名作品？','「我的作品」裡已經有「'+n+'」，要用目前的曲子覆蓋嗎？',[{label:'取消'},{label:'覆蓋',primary:true,fn:doSave}]);else doSave()};
+$('#bNew').onclick=()=>modal('開新曲子？','會清空目前的編輯內容（可用「復原」找回）。',[{label:'取消'},{label:'開新曲',primary:true,fn:()=>{if(P.on)stop();pushHist();S=norm({name:'我的新曲',bpm:120,steps:32,bar:16,scale:'major',root:0,patterns:[blankPat(32,'A')],order:[0]});cur.lib='new';cur.pat=0;cur.osel=-1;afterLoad()}}]);
+$('#bDel').onclick=()=>{if(!cur.lib.startsWith('u:'))return;const n=cur.lib.slice(2);modal('刪除作品？','要從這個瀏覽器刪除「'+n+'」嗎？刪除後無法復原。',[{label:'取消'},{label:'刪除',primary:true,fn:()=>{const sv=savedSongs();delete sv[n];LS.set('chiptune-studio:saved',sv);cur.lib='new';renderLib();changed();toast('已刪除：'+n)}}])};
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
+$('#tracks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.sel){cur.tr=b.dataset.sel;renderTracks();renderTools();layout()}
+  else if(b.dataset.mute){const st=S.set[b.dataset.mute];st.mute=!st.mute;b.setAttribute('aria-pressed',st.mute);changed()}
+  else if(b.dataset.solo){const st=S.set[b.dataset.solo];st.solo=!st.solo;b.setAttribute('aria-pressed',st.solo);changed()}});
+$('#tracks').addEventListener('change',e=>{const t=e.target;if(t.dataset.duty){S.set[t.dataset.duty].duty=+t.value;preview(t.dataset.duty,72);changed()}else if(t.dataset.vol)changed()});
+$('#tracks').addEventListener('input',e=>{const t=e.target;if(t.dataset.vol)S.set[t.dataset.vol].vol=+t.value});
+$('#scale').onchange=e=>{pushHist();S.scale=e.target.value;layout();changed()};
+$('#root').onchange=e=>{pushHist();S.root=+e.target.value;layout();changed()};
+$('#len').onchange=e=>{cur.len=+e.target.value};
+$('#steps').onchange=e=>{pushHist();const n=+e.target.value;S.patterns.forEach(p=>{PITCHED.forEach(id=>{const a=E(n);p.tracks[id].forEach((x,i)=>{if(x&&i<n)a[i]={m:x.m,l:Math.min(x.l,n-i)}});p.tracks[id]=a});p.tracks.noise=Array.from({length:n},(_,i)=>p.tracks.noise[i]||'')});S.steps=n;layout();changed()};
+$('#barsel').onchange=e=>{pushHist();S.bar=+e.target.value;drawGrid();changed()};
+function oct(d){if(cur.tr==='noise')return;const v=cur.view[cur.tr]||autoView(cur.tr);if(v.lo+12*d<24||v.hi+12*d>108)return toast('已到音域邊界');v.lo+=12*d;v.hi+=12*d;layout()}
+$('#octUp').onclick=()=>oct(1);$('#octDn').onclick=()=>oct(-1);
+$('#bClr').onclick=()=>{pushHist();const p=S.patterns[cur.pat];p.tracks[cur.tr]=cur.tr==='noise'?Array(S.steps).fill(''):E(S.steps);drawGrid();changed();toast('已清空，可按復原找回')};
+$('#pats').addEventListener('click',e=>{const b=e.target.closest('[data-pat]');if(!b)return;cur.pat=+b.dataset.pat;renderPats();layout()});
+$('#pNew').onclick=()=>{if(S.patterns.length>=26)return toast('樂段最多 26 個');pushHist();S.patterns.push(blankPat(S.steps,letter(S.patterns.length)));cur.pat=S.patterns.length-1;renderPats();layout();changed()};
+$('#pDup').onclick=()=>{if(S.patterns.length>=26)return toast('樂段最多 26 個');pushHist();const c=JSON.parse(JSON.stringify(S.patterns[cur.pat]));c.name=letter(S.patterns.length);S.patterns.push(c);cur.pat=S.patterns.length-1;renderPats();layout();changed();toast('已複製為樂段 '+c.name)};
+$('#pDel').onclick=()=>{if(S.patterns.length<2)return toast('至少要保留一個樂段');const k=cur.pat;modal('刪除樂段 '+S.patterns[k].name+'？','播放順序裡用到它的位置也會一併移除。',[{label:'取消'},{label:'刪除',primary:true,fn:()=>{pushHist();S.patterns.splice(k,1);S.order=S.order.filter(x=>x!==k).map(x=>x>k?x-1:x);if(!S.order.length)S.order=[0];cur.pat=Math.max(0,k-1);cur.osel=-1;if(P.on)stop();renderPats();layout();changed()}}])};
+$('#order').addEventListener('click',e=>{const d=e.target.closest('[data-odel]'),s=e.target.closest('[data-osel]');
+  if(d){if(S.order.length<2)return toast('播放順序至少要有一段');pushHist();S.order.splice(+d.dataset.odel,1);cur.osel=-1;renderOrder();changed()}
+  else if(s){cur.osel=+s.dataset.osel;cur.pat=S.order[cur.osel];renderPats();layout()}});
+$('#oAdd').onclick=()=>{pushHist();S.order.push(cur.pat);cur.osel=S.order.length-1;renderOrder();changed()};
+function moveO(d){const i=cur.osel;if(i<0)return toast('先點選順序中的一段');const j=i+d;if(j<0||j>=S.order.length)return;pushHist();[S.order[i],S.order[j]]=[S.order[j],S.order[i]];cur.osel=j;renderOrder();changed()}
+$('#oL').onclick=()=>moveO(-1);$('#oR').onclick=()=>moveO(1);
+document.addEventListener('keydown',e=>{if($('#modal').classList.contains('on')){if(e.key==='Escape')closeModal();return}
+  const tg=e.target.tagName;if(['INPUT','SELECT','TEXTAREA'].includes(tg))return;
+  if(kbDown(e))return;
+  if(e.code==='Space'&&tg!=='BUTTON'){e.preventDefault();P.on?stop():start()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^[1-4]$/.test(e.key)){cur.tr=TR[+e.key-1].id;renderTracks();renderTools();layout()}});
+
+/* ---------- 匯出／匯入／錄音 ---------- */
+/* 一般網頁：用瀏覽器內建下載，檔案直接存到這台裝置，不經過任何伺服器 */
+let DL={save:({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\.json$/.test(filename)?'application/json':'application/octet-stream'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return Promise.resolve()}};
+const fname=ext=>(S.name.replace(/[\\/:*?"<>|]/g,'_').trim()||'chiptune')+'.'+ext;
+function saveFile(name,data){if(!DL)return Promise.reject({code:'unavailable'});return DL.save({filename:name,data})}
+function saveErr(e){const c=e&&e.code;if(c==='declined')toast('已取消存檔');else if(c==='host_unavailable')toast('這個 App 無法存檔，請改用瀏覽器開啟');else toast('無法存檔'+(c?'（'+c+'）':''))}
+$('#bExp').onclick=()=>{const json=JSON.stringify(S);if(DL){saveFile(fname('json'),json).then(()=>toast('專案已存檔')).catch(saveErr);return}
+  const ta=document.createElement('textarea');ta.readOnly=true;ta.value=json;modal('匯出專案','這個檢視無法直接下載，請複製下面的內容存成 .json 檔。',[{label:'關閉'},{label:'複製',primary:true,keep:true,fn:()=>{navigator.clipboard.writeText(json).then(()=>toast('已複製')).catch(()=>{ta.select();toast('請手動複製')})}}],ta)};
+$('#bImp').onclick=()=>$('#fImp').click();
+$('#fImp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>{const o=JSON.parse(t);if(P.on)stop();pushHist();S=norm(o);cur.lib='new';cur.pat=0;cur.osel=-1;afterLoad();toast('已匯入：'+S.name)}).catch(()=>toast('檔案格式不正確，無法匯入'))};
+const safeName=s=>(String(s).replace(/[\\/:*?"<>|]/g,'_').trim()||'chiptune');
+async function renderRecord(dur,draw,title,desc,base){
+  if(!window.MediaRecorder||!window.OfflineAudioContext)return modal('無法錄製','這個瀏覽器不支援錄音功能，請改用 Chrome、Edge 或 Firefox。');
+  const mt=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));if(!mt)return modal('無法錄製','這個瀏覽器沒有可用的錄音格式。');
+  if(P.on)stop();ensureAC();const sr=44100;
+  const bar=document.createElement('div');bar.className='prog';bar.innerHTML='<i></i>';let cancel=false,src=null;
+  modal(title,desc+'，約 '+Math.max(1,Math.ceil(dur))+' 秒，錄的同時會播放出來。',[{label:'取消',fn:()=>{cancel=true;try{src&&src.stop()}catch(e){}}}],bar);
+  const off=new OfflineAudioContext(1,Math.ceil(dur*sr),sr);const g=off.createGain();g.connect(off.destination);draw(off,g);
+  const buf=await off.startRendering();if(cancel)return;
+  const md=AC.createMediaStreamDestination();src=AC.createBufferSource();src.buffer=buf;src.connect(md);src.connect(master);
+  const rec=new MediaRecorder(md.stream,{mimeType:mt,audioBitsPerSecond:192000});const ch=[];rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);rec.start(250);const t0=AC.currentTime;src.start();src.onended=()=>{if(rec.state!=='inactive')rec.stop()};
+  const iv=setInterval(()=>{bar.firstChild.style.width=Math.min(100,(AC.currentTime-t0)/buf.duration*100)+'%'},100);
+  await done;clearInterval(iv);if(cancel){closeModal();return toast('已取消錄製')}
+  const ext=mt.includes('mp4')?'mp4':'webm';const blob=new Blob(ch,{type:mt});
+  if(!DL)return modal('錄好了，但無法下載','這個檢視不允許下載檔案。');
+  modal('錄好了！','檔案約 '+Math.max(1,Math.round(blob.size/1024))+' KB，格式為 .'+ext+'，可以用瀏覽器、VLC 或剪輯軟體開啟。',[{label:'關閉'},{label:'存成檔案',primary:true,fn:()=>saveFile(base+'.'+ext,blob).then(()=>toast('音檔已存檔')).catch(saveErr)}])}
+$('#bRec').onclick=()=>{const order=cur.mode==='song'?S.order:[cur.pat];const sd=60/S.bpm/4;const mem={};
+  renderRecord(order.length*S.steps*sd+.9,(off,g)=>{let t=.05;for(const pi of order){const p=S.patterns[pi];for(let s=0;s<S.steps;s++){schedStep(off,g,p,s,t,mem);t+=sd}}},'錄製中…',cur.mode==='song'?'照播放順序錄整首':'錄目前樂段一遍',safeName(S.name))};
+
+/* ---------- 第三階段：聲道效果 ---------- */
+Object.assign(cur,{kb:false,rec:false,cursor:0,kbShift:0,lastLive:null});
+function fxHtml(t,st){if(!st.fx)return'';const f=st.fx;
+  return`<div class="row"><select data-arp="${t.id}" aria-label="${t.zh}琶音">${Object.entries(ARPS).map(([k,v])=>`<option value="${k}"${k===f.arp?' selected':''}>琶音 ${v[0]}</option>`).join('')}</select><button class="fxb" data-slide="${t.id}" aria-pressed="${f.slide}" title="滑音：前後兩個音之間滑過去">滑音</button></div><label>顫音<input type="range" min="0" max="1" step="0.05" value="${f.vib}" data-vib="${t.id}" aria-label="${t.zh}顫音深度"></label>`}
+function fxDemo(id){ensureAC();const t=AC.currentTime+.02,st=S.set[id],b=id==='tri'?48:72;if(st.fx.slide){voice(AC,master,id,b-5,t,.16,st);voice(AC,master,id,b,t+.18,.45,st,b-5)}else voice(AC,master,id,b,t,.6,st)}
+$('#tracks').addEventListener('click',e=>{const b=e.target.closest('[data-slide]');if(!b)return;const id=b.dataset.slide,f=S.set[id].fx;f.slide=!f.slide;b.setAttribute('aria-pressed',f.slide);changed();fxDemo(id)});
+$('#tracks').addEventListener('change',e=>{const t=e.target;if(t.dataset.arp){S.set[t.dataset.arp].fx.arp=t.value;changed();fxDemo(t.dataset.arp)}else if(t.dataset.vib){changed();fxDemo(t.dataset.vib)}});
+$('#tracks').addEventListener('input',e=>{const t=e.target;if(t.dataset.vib)S.set[t.dataset.vib].fx.vib=+t.value});
+
+/* ---------- 第三階段：鍵盤彈奏與錄入 ---------- */
+const KMAP="awsedftgyhujkolp;'";const live=new Map();
+function kbBase(){const v=cur.view[cur.tr]||autoView(cur.tr);return Math.ceil(v.lo/12)*12+cur.kbShift}
+function kbHint(){if(!cur.kb)return'';const r=cur.rec?(P.on?' · 播放中按鍵會寫進格子':' · 逐格錄入：黃框是下一個位置，←／→ 移動'):'';
+  return`<span>鍵盤：${cur.tr==='noise'?'A 踢鼓、S 小鼓、D 鈸':'A 起是 '+nm(clamp(kbBase(),24,96))+'，Z／X 換八度'}${r}</span>`}
+function recNote(m,d){let pi,s;
+  if(P.on){if(!ph)return;const sd=60/S.bpm/4;pi=ph.pat;s=ph.step;if(AC.currentTime-ph.t>sd/2)s=(s+1)%S.steps}
+  else{pi=cur.pat;s=cur.cursor;cur.cursor=(cur.cursor+cur.len)%S.steps}
+  const p=S.patterns[pi];if(!p)return;pushHist();
+  if(d){if(!p.tracks.noise[s].includes(d))p.tracks.noise[s]+=d}else place(p.tracks[cur.tr],s,m,cur.len);
+  if(m!=null&&!rowMap.has(m))layout();else drawGrid();changed()}
+function kbDown(e){if(!cur.kb||e.ctrlKey||e.metaKey||e.altKey)return false;const k=e.key.toLowerCase();
+  if(k==='z'||k==='x'){e.preventDefault();if(e.repeat)return true;cur.kbShift=clamp(cur.kbShift+(k==='x'?12:-12),-36,36);renderHint();return true}
+  if(cur.rec&&!P.on&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){e.preventDefault();cur.cursor=(cur.cursor+(e.key==='ArrowRight'?1:-1)*cur.len+S.steps*4)%S.steps;drawGrid();return true}
+  const i=KMAP.indexOf(k);if(i<0)return false;e.preventDefault();if(e.repeat||live.has(k))return true;ensureAC();
+  let m=null,d=null;
+  if(cur.tr==='noise'){d={a:'k',s:'s',d:'h'}[k];if(!d)return true;drum(AC,master,d,AC.currentTime+.005,S.set.noise.vol)}
+  else{m=clamp(kbBase()+i,24,108);live.set(k,voice(AC,master,cur.tr,m,AC.currentTime+.005,4,S.set[cur.tr],cur.lastLive));cur.lastLive=m}
+  if(cur.rec)recNote(m,d);return true}
+function release(k){const v=live.get(k);if(!v)return;live.delete(k);const t=AC.currentTime;try{v.g.gain.cancelScheduledValues(t);v.g.gain.setValueAtTime(v.g.gain.value,t);v.g.gain.setTargetAtTime(0,t,.015);v.o.stop(t+.12)}catch(err){}}
+document.addEventListener('keyup',e=>release(e.key.toLowerCase()));
+window.addEventListener('blur',()=>{[...live.keys()].forEach(release)});
+$('#bKb').onclick=()=>{cur.kb=!cur.kb;if(!cur.kb&&cur.rec){cur.rec=false;$('#bRecIn').setAttribute('aria-pressed','false')}$('#bKb').setAttribute('aria-pressed',cur.kb);renderHint();drawGrid();if(cur.kb)toast('鍵盤彈奏開啟：A～K 是白鍵，W E T Y U 是黑鍵')};
+$('#bRecIn').onclick=()=>{cur.rec=!cur.rec;$('#bRecIn').setAttribute('aria-pressed',cur.rec);if(cur.rec){cur.cursor=0;if(!cur.kb){cur.kb=true;$('#bKb').setAttribute('aria-pressed','true')}}renderHint();drawGrid()};
+
+/* ---------- 第三階段：隨機靈感 ---------- */
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function scaleTones(lo,hi){const sc=SCALES[S.scale][2],r=[];for(let m=lo;m<=hi;m++)if(sc.includes(((m-S.root)%12+12)%12))r.push(m);return r}
+function idea(){const p=S.patterns[cur.pat],N=S.steps,bar=S.bar;pushHist();
+  if(cur.tr==='noise'){p.tracks.noise=Array.from({length:N},(_,i)=>{const b=i%bar,half=bar/2;let v='';if(b===0||(bar===16&&b===8)||(i%2===0&&Math.random()<.1))v+='k';if(bar===16?(b===4||b===12):b===half)v+='s';else if(i%2===1&&Math.random()<.05)v+='s';if(i%2===0&&Math.random()<.85)v+='h';return[...new Set(v)].join('')});drawGrid();changed();return toast('已產生鼓組節奏')}
+  const v=cur.view[cur.tr]||autoView(cur.tr),a=E(N);
+  if(cur.tr==='p2'&&p.tracks.p1.some(Boolean)){const all=scaleTones(24,108);p.tracks.p1.forEach((n,i)=>{if(!n)return;let j=all.findIndex(x=>x>=n.m);if(j<0)j=all.length-1;const hm=all[Math.max(0,j-2)];a[i]={m:hm,l:n.l}});p.tracks.p2=a;layout();changed();return toast('已依方波一產生三度和聲')}
+  if(cur.tr==='tri'){const t=scaleTones(v.lo,v.hi+12),base=Math.max(0,t.findIndex(m=>((m-S.root)%12+12)%12===0));
+    for(let b=0;b*bar<N;b++){const r=t[Math.min(t.length-1,base+pick([0,0,3,4,5,4]))];for(let k=0;k<bar&&b*bar+k<N;k+=2)put(a,b*bar+k,(k/2)%2&&r+12<=108?r+12:r,2)}
+    p.tracks.tri=fixMono(a);layout();changed();return toast('已產生低音線')}
+  const t=scaleTones(v.lo,v.hi);if(!t.length)return toast('這個音域裡沒有音階音');
+  const cells=[[4],[2,2],[2,2],[3,1],[1,1,2],[2,1,1],[1,1,1,1],[-4],[-2,2]];let idx=Math.floor(t.length/2),s=0;
+  while(s<N){const lastBeat=(s%bar)>=bar-4;const c=lastBeat?pick([[4],[-2,2],[2,2],[4]]):pick(cells);
+    for(const L0 of c){const L=Math.abs(L0);if(s>=N)break;if(L0>0){idx=clamp(idx+pick([-2,-1,-1,0,1,1,2,-3,3]),0,t.length-1);a[s]={m:t[idx],l:Math.min(L,N-s)}}s+=L}}
+  p.tracks[cur.tr]=a;layout();changed();toast('已產生旋律，不喜歡可按復原或再按一次')}
+$('#bIdea').onclick=idea;
+
+/* ---------- 第三階段：音效產生器 ---------- */
+const SFX={jump:['跳躍','JUMP',{w:'p50',m:57,sw:12,d:.22}],coin:['金幣','COIN',{w:'p25',m:83,seq:[0,5],st:.07,d:.42}],power:['升級','POWER UP',{w:'p25',m:60,seq:[0,4,7,12,4,7,12,16,7,12,16,19],st:.05,d:.62}],heal:['補血','HEAL',{w:'p50',m:72,seq:[0,4,7,12],st:.08,d:.45}],
+  laser:['雷射','LASER',{w:'p12',m:96,sw:-30,d:.22}],shoot:['射擊','SHOOT',{w:'noise',n:'hi',m:60,sw:-12,d:.14}],boom:['爆炸','BOOM',{w:'noise',n:'low',m:60,sw:-18,d:.9}],hurt:['受傷','HURT',{w:'p12',m:58,sw:-12,d:.3,vib:1}],
+  select:['選單','SELECT',{w:'p50',m:84,d:.07}],warp:['傳送','WARP',{w:'tri',m:48,sw:36,d:.7,vib:.6}],alarm:['警報','ALARM',{w:'p25',m:79,seq:[0,5,0,5,0,5],st:.12,d:.72}],door:['開門','DOOR',{w:'noise',n:'mid',m:60,sw:-24,d:.35}]};
+let sfxCur='coin',sfxDef=JSON.parse(JSON.stringify(SFX.coin[2]));
+function sfxEff(){const d=JSON.parse(JSON.stringify(sfxDef)),L=+$('#sfxL').value;d.w=$('#sfxW').value;d.m=(d.m||60)+ +$('#sfxP').value;d.d*=L;if(d.st)d.st*=L;if(d.w==='noise'&&!d.n)d.n='mid';return d}
+function sfx(ac,dest,d,t){const W=waves(ac),g=ac.createGain(),v=.28,end=t+d.d;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.setValueAtTime(v,t+d.d*.55);g.gain.linearRampToValueAtTime(0,end);g.connect(dest);
+  if(d.w==='noise'){const s=ac.createBufferSource();s.buffer={hi:W.nHi,mid:W.nMid,low:W.nLow}[d.n]||W.nMid;s.loop=true;s.playbackRate.setValueAtTime(2**((d.m-60)/24),t);s.playbackRate.exponentialRampToValueAtTime(Math.max(.03,2**((d.m-60+(d.sw||0))/24)),end);s.connect(g);s.start(t,Math.random()*.5);s.stop(end+.05);return}
+  const o=ac.createOscillator(),f=mm=>440*2**((clamp(mm,12,120)-69)/12);o.setPeriodicWave(d.w==='tri'?W.tri:W.pulse[{p12:'0.125',p25:'0.25',p50:'0.5'}[d.w]||'0.25']);
+  if(d.seq)d.seq.forEach((x,i)=>{const tt=t+i*d.st;if(tt<end)o.frequency.setValueAtTime(f(d.m+x),tt)});else{o.frequency.setValueAtTime(f(d.m),t);if(d.sw)o.frequency.exponentialRampToValueAtTime(f(d.m+d.sw),end)}
+  if(d.vib){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=14;lg.gain.value=d.vib*90;l.connect(lg);lg.connect(o.detune);l.start(t);l.stop(end+.05)}
+  o.connect(g);o.start(t);o.stop(end+.05)}
+function sfxPlay(){ensureAC();sfx(AC,master,sfxEff(),AC.currentTime+.01)}
+function renderSfx(){$('#sfxList').innerHTML=Object.entries(SFX).map(([k,v])=>`<button data-sfx="${k}" aria-pressed="${k===sfxCur}">${v[0]}<span class="en">${v[1]}</span></button>`).join('')+(sfxCur==='rand'?'<button aria-pressed="true" disabled>隨機音效</button>':'')}
+function sfxPick(k){sfxCur=k;sfxDef=JSON.parse(JSON.stringify(SFX[k][2]));$('#sfxW').value=sfxDef.w;$('#sfxP').value=0;$('#sfxL').value=1;renderSfx();sfxPlay()}
+$('#sfxList').addEventListener('click',e=>{const b=e.target.closest('[data-sfx]');if(b)sfxPick(b.dataset.sfx)});
+$('#sfxPlay').onclick=sfxPlay;['#sfxW','#sfxP','#sfxL'].forEach(s=>$(s).addEventListener('change',sfxPlay));
+$('#sfxRand').onclick=()=>{const r=Math.random,w=pick(['p12','p25','p50','tri','noise']),d={w,m:48+Math.floor(r()*40),d:.08+r()*.6};
+  if(w==='noise'){d.n=pick(['hi','mid','low']);d.sw=-Math.floor(r()*24)}else if(r()<.4){const n=2+Math.floor(r()*5),seq=[0];for(let i=1;i<n;i++)seq.push(seq[i-1]+pick([-5,-3,3,4,5,7,12]));d.seq=seq;d.st=d.d/n}else d.sw=Math.round((r()-.45)*48);
+  if(r()<.25)d.vib=r();sfxCur='rand';sfxDef=d;$('#sfxW').value=w;$('#sfxP').value=0;$('#sfxL').value=1;renderSfx();sfxPlay()};
+$('#sfxRec').onclick=()=>{const d=sfxEff();renderRecord(d.d+.5,(off,g)=>sfx(off,g,d,.05),'錄製音效…','錄這個音效',(sfxCur==='rand'?'random':sfxCur)+'-sfx')};
+renderSfx();
+
+/* ---------- 夜間模式 ---------- */
+function applyTheme(t){document.documentElement.dataset.theme=t;$('#theme').setAttribute('aria-pressed',String(t==='dark'));$('#theme').innerHTML=t==='dark'?'☀ 日間模式<span class="en">DAY</span>':'☾ 夜間模式<span class="en">NIGHT</span>'}
+let theme=LS.get('chiptune-studio:theme');if(theme!=='dark'&&theme!=='light')theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+applyTheme(theme);
+$('#theme').onclick=()=>{theme=theme==='dark'?'light':'dark';applyTheme(theme);LS.set('chiptune-studio:theme',theme)};
+
+/* ---------- 啟動 ---------- */
+const saved=LS.get('chiptune-studio:cur');
+if(saved&&saved.song){S=norm(saved.song);cur.lib=typeof saved.lib==='string'?saved.lib:'new'}else{S=norm(PRESETS[0].make());cur.lib='p:0'}
+renderAll();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{drawLabels();drawGrid()});
+}
+</script>
+
+<!-- ===== NoUploadWeb：說明區（給使用者看，也讓搜尋引擎看得懂這個網頁在做什麼） ===== -->
+<div class="nuwx" id="nuwx">
+  <article class="nuwx-info">
+    <section>
+      <h2>8-bit 音樂工作室怎麼用</h2>
+      <ol>
+        <li>先從「曲庫」挑一首曲子按「播放」，聽聽 8-bit 音樂長什麼樣子。</li>
+        <li>點上方四張卡片切換聲道：方波一做主旋律、方波二做和聲、三角波做低音、雜訊做鼓。</li>
+        <li>在下方格子點空格放音符、點音符刪除；用「音長」決定一個音佔幾格，用「音階」避免走音。</li>
+        <li>用「樂段」做出 A、B 段，再到「播放順序」排成一整首，切到「整首」模式播放。</li>
+        <li>滿意了按「儲存」存進這個瀏覽器，或按「匯出專案」存成 .json 檔；按「錄製音檔」可以下載成音檔。</li>
+      </ol>
+    </section>
+    <section>
+      <h2>特色</h2>
+      <ul>
+        <li><strong>四聲道晶片音色：</strong>兩個方波（可調 12.5%、25%、50% 佔空比）、三角波、雜訊鼓，聲音像紅白機時代的遊戲音樂。</li>
+        <li><strong>50 首曲庫：</strong>公有領域古典樂、民謠、童謠的 8-bit 改編，加上原創遊戲場景曲。</li>
+        <li><strong>琶音、滑音、顫音：</strong>8-bit 音樂的招牌效果一鍵套用。</li>
+        <li><strong>鍵盤彈奏與錄入：</strong>用電腦鍵盤直接彈，邊彈邊寫進格子。</li>
+        <li><strong>遊戲音效產生器：</strong>跳躍、金幣、爆炸等 12 種音效，可調整後錄成音檔。</li>
+      </ul>
+    </section>
+    <section class="nuwx-faq">
+      <h2>常見問題</h2>
+      <h3>我的作品存在哪裡？</h3>
+      <p>作品只存在你自己這台裝置的瀏覽器裡，不會上傳到任何伺服器。清除瀏覽器資料或換電腦會不見，請用「匯出專案」存成 .json 檔備份，之後用「匯入專案」讀回來。</p>
+      <h3>錄出來的音檔是什麼格式？</h3>
+      <p>大多數瀏覽器會存成 .webm 音檔（Safari 可能是 .mp4），可以用瀏覽器、VLC 或影片剪輯軟體開啟。錄製時會照實際長度播放一遍。</p>
+      <h3>曲庫的曲子可以拿去用嗎？</h3>
+      <p>「經典名曲」是公有領域樂曲的改編，「原創遊戲風」是本工具自製的曲子。你自己編的曲子和錄出的音檔都屬於你。</p>
+      <h3>手機可以用嗎？</h3>
+      <p>可以，手機上點格子就能放音符。格子比較多，用電腦或平板會比較好操作。</p>
+      <h3>沒有網路可以用嗎？</h3>
+      <p>可以。打開過一次之後，沒有網路也能開啟和編曲。</p>
+    </section>
+  </article>
+
+  <!--
+    ===== 廣告空位 =====
+    之後若要放廣告，把廣告程式碼放進下面這個 div 裡。
+    ・刻意放在頁面最下方，遠離操作按鈕，避免誤觸。
+    ・現在是空的，不會顯示（.nuwx-ad:empty 隱藏）。
+    ・放廣告後建議幫它設定 min-height，避免載入時畫面跳動。
+    ・sw.js 不會攔截或快取廣告網域，不用改 sw.js。
+  -->
+  <div class="nuwx-ad" id="adSlot"></div>
+
+  <!-- ===== 頁尾：加到主畫面說明（不會自動跳出安裝提示） ===== -->
+  <footer class="nuwx-foot">
+    <h2>加到手機主畫面</h2>
+    <p><strong>iPhone / iPad：</strong>用 Safari 開啟本頁 → 點「分享」按鈕 → 選「加入主畫面」。</p>
+    <p><strong>Android：</strong>用 Chrome 開啟本頁 → 點右上角選單「⋮」→ 選「安裝應用程式」或「加到主畫面」。</p>
+    <p><strong>電腦：</strong>用 Chrome 或 Edge 開啟本頁 → 網址列右邊的「安裝」圖示。</p>
+    <button type="button" class="nuwx-install" id="nuwxInstall" hidden>安裝到主畫面</button>
+    <p>加到主畫面後，點圖示就能像 App 一樣全螢幕開啟，沒網路也能用。</p>
+  </footer>
+<!-- NoUploadWeb 共用頁尾：/shared/nuw.js 會在這裡畫出「你可能也會用」（讀不到時保留這行回首頁連結） -->
+<div id="nuw-footer"><p style="text-align:center;font-size:14px;margin:32px 0 16px"><a href="https://nouploadweb.com/">更多免費小工具：NoUploadWeb 首頁</a></p></div>
+</div>
+<script src="/shared/nuw.js" defer></script>
+<script>
+/* NoUploadWeb：安裝按鈕只放在頁尾，不主動跳出；註冊 Service Worker（離線可用） */
+(function () {
+  var deferred = null, btn = document.getElementById('nuwxInstall');
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; if (btn) btn.hidden = false; });
+  if (btn) btn.addEventListener('click', function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.then(function () { deferred = null; btn.hidden = true; }); });
+  window.addEventListener('appinstalled', function () { if (btn) btn.hidden = true; });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }
+})();
+</script>
+</body>
+</html>
